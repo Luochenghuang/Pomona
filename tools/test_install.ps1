@@ -120,6 +120,13 @@ $folder = "$drive\PomonaTest"
 [IO.File]::Move("$folder\partial", "$folder\saved.txt")
 [IO.File]::WriteAllText("$folder\delete", "temporary")
 [IO.File]::Delete("$folder\delete")
+# Enough changes to grow and shrink the file system's trees; checked again on macOS.
+[IO.Directory]::CreateDirectory("$folder\many") | Out-Null
+foreach ($i in 1..60) { [IO.File]::WriteAllText("$folder\many\note $i.txt", "note number $i") }
+foreach ($i in 1..30) { [IO.File]::Delete("$folder\many\note $i.txt") }
+$large = New-Object byte[] 300000
+for ($i = 0; $i -lt $large.Length; $i++) { $large[$i] = ($i * 7) % 251 }
+[IO.File]::WriteAllBytes("$folder\large.bin", $large)
 & $exe unmount $key | Out-Host
 Wait-Sample unmounted | Out-Host
 & $exe mount $key | Out-Host
@@ -136,4 +143,6 @@ Assert (-not (Test-Path "$d\hardlink")) "drive letter is gone"
 Assert (-not (Test-Path "$env:ProgramFiles\Pomona Drive")) "program folder is gone"
 Assert (-not (Test-Path "$env:ProgramData\PomonaDrive")) "settings and saved passwords are gone"
 Assert (-not (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run").PomonaDrive) "startup entry is gone"
+New-Item -ItemType Directory -Force build\apple | Out-Null
+Copy-Item $sample build\apple\written.img
 Write-Host "All install tests passed."

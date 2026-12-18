@@ -5,8 +5,8 @@
 **Open Mac drives on Windows.**
 
 Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
-normal Windows drive letters. Mounts always start **read-only**. The source build also offers
-**experimental APFS writing** for one session at a time.
+normal Windows drive letters. Mounts always start **read-only**. You can also allow
+**experimental writing to APFS drives**, one session at a time.
 
 > **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
 
@@ -18,7 +18,7 @@ normal Windows drive letters. Mounts always start **read-only**. The source buil
 
 **Step-by-step: [install guide](docs/INSTALL.md).** In short:
 
-Extract `PomonaDrive-1.1.1.zip` (from [Releases](https://github.com/Luochenghuang/Pomona/releases)), double-click
+Extract `PomonaDrive-1.2.0.zip` (from [Releases](https://github.com/Luochenghuang/Pomona/releases)), double-click
 **install.cmd** and approve the admin prompt. It:
 
 1. installs [WinFsp](https://winfsp.dev) (the user-mode file system driver) if it isn't already installed,
@@ -55,7 +55,7 @@ pomona mount-now \\.\PhysicalDrive2 M:      # one-off foreground mount, no servi
 pomona mount-now D:\disk.img M:             # raw (uncompressed) disk images work too
 ```
 
-## Write to APFS (experimental, source build)
+## Write to APFS (experimental)
 
 Back up the drive first. When unlocking an encrypted drive, tick **Write (experimental)** in the password
 prompt; it is off by default and never remembered. For a drive that is already mounted, close all open files,
@@ -104,10 +104,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 Needs 64-bit Python 3.10, Git and the .NET 10 SDK. It downloads WinFsp, builds the pinned APFS
-writer as a self-contained Windows x64 executable and creates `dist\PomonaDrive-1.1.1.zip`.
+writer as a self-contained Windows x64 executable and creates `dist\PomonaDrive-1.2.0.zip`.
 See [image tests](tests/image/README.md) for testing without a physical drive.
 
-GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.1.1` publishes it under
+GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.2.0` publishes it under
 [Releases](https://github.com/Luochenghuang/Pomona/releases).
 
 ## Name

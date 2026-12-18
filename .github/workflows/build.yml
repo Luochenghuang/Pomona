@@ -37,7 +37,7 @@ jobs:
       - name: Check the packaged program
         shell: powershell
         run: |
-          $pkg = "dist\PomonaDrive-1.1.1"
+          $pkg = "dist\PomonaDrive-1.2.0"
           & "$pkg\app\pomona.exe" --help
           if ($LASTEXITCODE) { throw "pomona.exe does not start" }
           foreach ($arg in "--window", "--tray") {
@@ -53,16 +53,37 @@ jobs:
           if (Get-ChildItem $pkg -Recurse -Include "libcrypto*", "libssl*") { throw "OpenSSL must not be bundled" }
       - name: Test install, upgrade, service restart and uninstall
         shell: powershell
-        run: .\tools\test_install.ps1 -NewZip dist\PomonaDrive-1.1.1.zip
+        run: .\tools\test_install.ps1 -NewZip dist\PomonaDrive-1.2.0.zip
       - uses: actions/upload-artifact@v4
         with:
           name: PomonaDrive
-          path: dist/PomonaDrive-1.1.1.zip
+          path: dist/PomonaDrive-1.2.0.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: written-image
+          path: build/apple/written.img
+          if-no-files-found: error
+          retention-days: 7
+
+  apple-check:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: written-image
+      - name: Check the written image with Apple's fsck_apfs and macOS
+        run: |
+          curl -sfL -o original.dmg https://raw.githubusercontent.com/log2timeline/dfvfs/4699b0cb7b5804e4176530b88b66af2e12b5f07f/test_data/apfs_encrypted.dmg
+          echo "33fe6f183aeb1a95fec68efdab17d59aedbad3d8ef1a117d411117376d9d8485  original.dmg" | shasum -a 256 -c
+          bash tools/check_written_image.sh original.dmg written.img
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, apple-check]
     runs-on: ubuntu-latest
     permissions:
       contents: write

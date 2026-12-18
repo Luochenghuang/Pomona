@@ -37,7 +37,7 @@ if ((git -C $dep rev-parse HEAD) -ne $rev -or (git -C $dep status --porcelain)) 
 dotnet publish writer\PomonaWriter.csproj -c Release -r win-x64 --self-contained true -o dist\PomonaDrive\writer
 if ($LASTEXITCODE) { throw "Building PomonaWriter failed (requires .NET 10 SDK)" }
 
-$pkg = "dist\PomonaDrive-1.1.1"
+$pkg = "dist\PomonaDrive-1.2.0"
 foreach ($old in $pkg, "$pkg.zip") { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 New-Item -ItemType Directory $pkg | Out-Null
 Copy-Item dist\PomonaDrive "$pkg\app" -Recurse
