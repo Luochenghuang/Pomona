@@ -121,6 +121,8 @@ def cmd_write(args) -> int:
         else:
             confirmed = input(warning + "\nType WRITE to continue: ") == "WRITE"
         if not confirmed:
+            if not args.dialog:
+                print("Writing cancelled: confirmation did not match WRITE.", file=sys.stderr)
             return 1
         result = call("write", key=key)
         if not result.get("ok"):

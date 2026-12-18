@@ -109,8 +109,10 @@ Start-Service PomonaDrive
 Wait-Sample locked | Out-Host
 & $exe unlock $key --password apfs-TEST | Out-Host
 Wait-Sample mounted | Out-Host
-"WRITE" | & $exe write $key | Out-Host
-Assert ($LASTEXITCODE -eq 0) "administrator can request writing"
+# Send exact ASCII bytes. Windows PowerShell's native pipeline can prepend a BOM
+# to the first line, which would cancel the CLI's exact WRITE confirmation.
+python -c "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], input=b'WRITE\n').returncode)" $exe write $key
+Assert ($LASTEXITCODE -eq 0) "administrator can request writing (exit code $LASTEXITCODE)"
 $drive = Wait-Sample writable
 $folder = "$drive\PomonaTest"
 [IO.Directory]::CreateDirectory($folder) | Out-Null

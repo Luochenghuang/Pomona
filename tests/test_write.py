@@ -82,6 +82,13 @@ class WriteTests(unittest.TestCase):
         self.assertEqual(status["error"], "Snapshots present")
         self.start.assert_called_once()
 
+    def test_piped_confirmation_sends_only_the_selected_key(self):
+        status = {"volumes": [dict(self.manager.status()[0], state="mounted")]}
+        with patch("pomona.ipc.call", side_effect=[status, {"ok": True}]) as call, \
+                patch("sys.stdin", io.StringIO("WRITE\n")), patch("sys.stdout", io.StringIO()):
+            self.assertEqual(cli.main(["write", self.key]), 0)
+            call.assert_called_with("write", key=self.key)
+
     def test_cli_rejects_partial_key_and_cancel(self):
         with patch("pomona.ipc.call", return_value={"volumes": [dict(self.manager.status()[0], state="mounted")]}) as call:
             with self.assertRaises(SystemExit):
