@@ -26,17 +26,27 @@ jobs:
       - name: Check the packaged program
         shell: powershell
         run: |
-          $pkg = "dist\MacDriveMount-1.0.0"
-          & "$pkg\app\macmount.exe" --help
-          if ($LASTEXITCODE) { throw "macmount.exe does not start" }
-          foreach ($f in "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses", "install.cmd", "winfsp.msi", "app\MacDriveManager.exe") {
+          $pkg = "dist\PomonaDrive-1.1.0"
+          & "$pkg\app\pomona.exe" --help
+          if ($LASTEXITCODE) { throw "pomona.exe does not start" }
+          foreach ($arg in "--window", "--tray") {
+            $p = Start-Process "$pkg\app\PomonaDrive.exe" $arg -PassThru
+            Start-Sleep 10
+            $p.Refresh()
+            if ($p.HasExited -or $p.MainWindowTitle -like "*exception*") { throw "PomonaDrive.exe $arg crashed" }
+            Stop-Process -Id $p.Id
+          }
+          foreach ($f in "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses", "install.cmd", "winfsp.msi", "app\PomonaDrive.exe") {
             if (-not (Test-Path "$pkg\$f")) { throw "Missing from the package: $f" }
           }
           if (Get-ChildItem $pkg -Recurse -Include "libcrypto*", "libssl*") { throw "OpenSSL must not be bundled" }
+      - name: Test install, upgrade, service restart and uninstall
+        shell: powershell
+        run: .\tools\test_install.ps1 -NewZip dist\PomonaDrive-1.1.0.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: MacDriveMount
-          path: dist/MacDriveMount-1.0.0.zip
+          name: PomonaDrive
+          path: dist/PomonaDrive-1.1.0.zip
           if-no-files-found: error
 
   release:
@@ -48,21 +58,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: MacDriveMount
+          name: PomonaDrive
       - name: Publish a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          test -f "MacDriveMount-${TAG#v}.zip" || { echo "The tag does not match the version in build.ps1"; exit 1; }
-          sha256sum "MacDriveMount-${TAG#v}.zip" | tee SHA256SUMS.txt
+          test -f "PomonaDrive-${TAG#v}.zip" || { echo "The tag does not match the version in build.ps1"; exit 1; }
+          sha256sum "PomonaDrive-${TAG#v}.zip" | tee SHA256SUMS.txt
           cat > notes.md <<'NOTES'
           Read-only access to APFS drives, including password-protected ones.
 
-          Download the **MacDriveMount** zip below, choose **Extract All**, then double-click **install.cmd**.
+          Download the **PomonaDrive** zip below, choose **Extract All**, then double-click **install.cmd**.
           If Windows offers to format or initialize your Mac drive, click **Cancel**.
 
           **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
           NOTES
-          gh release create "$TAG" "MacDriveMount-${TAG#v}.zip" SHA256SUMS.txt --verify-tag --prerelease --title "Mac Drive Mount ${TAG#v}" --notes-file notes.md
+          gh release create "$TAG" "PomonaDrive-${TAG#v}.zip" SHA256SUMS.txt --verify-tag --prerelease --title "Pomona Drive ${TAG#v}" --notes-file notes.md

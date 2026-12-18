@@ -1,11 +1,13 @@
-# Mac Drive Mount
+# Pomona Drive
+
+**Open Mac drives on Windows.**
 
 Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
 normal Windows drive letters. Mounts are **read-only** and are designed to come back after a restart.
 
 > **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
 
-![Mac Drive Manager window, shown with sample data](docs/images/manager.png)
+![Pomona Drive window, shown with sample data](docs/images/manager.png)
 
 *Screenshots show the real app with made-up sample drives.*
 
@@ -13,14 +15,17 @@ normal Windows drive letters. Mounts are **read-only** and are designed to come 
 
 **Step-by-step: [install guide](docs/INSTALL.md).** In short:
 
-Extract `MacDriveMount-1.0.0.zip` (from [Releases](https://github.com/Luochenghuang/mac-drive-mount/releases)), double-click
+Extract `PomonaDrive-1.1.0.zip` (from [Releases](https://github.com/Luochenghuang/pomona-drive/releases)), double-click
 **install.cmd** and approve the admin prompt. It:
 
 1. installs [WinFsp](https://winfsp.dev) (the user-mode file system driver) if it isn't already installed,
-2. installs and starts the **Mac Drive Mount** Windows service (auto-start, restarts on failure),
-3. adds **Mac Drive Manager** to the Start menu and to every user's logon (tray icon).
+2. installs and starts the **Pomona Drive** Windows service (auto-start, restarts on failure),
+3. adds **Pomona Drive** to the Start menu and to every user's logon (tray icon).
 
 Uninstall from Settings > Apps > Installed apps. WinFsp is listed there separately.
+
+Upgrading from **Mac Drive Mount** 1.0.0 (the old name)? Just install: it is replaced, and your settings and saved
+passwords are kept.
 
 ## Use
 
@@ -33,18 +38,18 @@ Uninstall from Settings > Apps > Installed apps. WinFsp is listed there separate
 
   ![Password prompt, shown with sample data](docs/images/unlock.png)
 
-* **Mac Drive Manager** (Start menu or tray icon) lists every Mac volume and lets you unlock,
+* **Pomona Drive** (Start menu or tray icon) lists every Mac volume and lets you unlock,
   mount or unmount it, pick a fixed drive letter, turn auto-mount off, or forget a saved password.
 
-Command line (`C:\Program Files\Mac Drive Mount\macmount.exe`):
+Command line (`C:\Program Files\Pomona Drive\pomona.exe`):
 
 ```
-macmount list
-macmount unlock "Macintosh HD" --remember
-macmount set "Backup" --letter X --automount on
-macmount unmount X
-macmount mount-now \\.\PhysicalDrive2 M:      # one-off foreground mount, no service (admin)
-macmount mount-now D:\disk.img M:             # raw (uncompressed) disk images work too
+pomona list
+pomona unlock "Macintosh HD" --remember
+pomona set "Backup" --letter X --automount on
+pomona unmount X
+pomona mount-now \\.\PhysicalDrive2 M:      # one-off foreground mount, no service (admin)
+pomona mount-now D:\disk.img M:             # raw (uncompressed) disk images work too
 ```
 
 ## How it works
@@ -55,10 +60,10 @@ macmount mount-now D:\disk.img M:             # raw (uncompressed) disk images w
 | `volumes.py` | Parses GPT/MBR, finds APFS containers & HFS+ volumes, unlocks encrypted APFS ([libfsapfs](https://github.com/libyal/libfsapfs) / [libfshfs](https://github.com/libyal/libfshfs)) |
 | `fusefs.py` | Read-only FUSE file system served by WinFsp (via [mfusepy](https://github.com/mxmlnkn/mfusepy)) |
 | `service.py` | LocalSystem service: scans disks every 5 s, starts one mount worker per volume, global drive letters, named-pipe API |
-| `config.py` | `%ProgramData%\MacDriveMount\config.json` (SYSTEM/Admins only); saved passwords encrypted with DPAPI under LocalSystem |
-| `gui.py` | Tray icon + manager window (no admin needed; talks to the service over `\\.\pipe\MacDriveMount`) |
+| `config.py` | `%ProgramData%\PomonaDrive\config.json` (SYSTEM/Admins only); saved passwords encrypted with DPAPI under LocalSystem |
+| `gui.py` | Tray icon + manager window (no admin needed; talks to the service over `\\.\pipe\PomonaDrive`) |
 
-Logs: `%ProgramData%\MacDriveMount\logs\` (service.log plus one worker log per volume).
+Logs: `%ProgramData%\PomonaDrive\logs\` (service.log plus one worker log per volume).
 
 ## Limits
 
@@ -75,10 +80,14 @@ Logs: `%ProgramData%\MacDriveMount\logs\` (service.log plus one worker log per v
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\MacDriveMount-1.0.0.zip`.
+Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\PomonaDrive-1.1.0.zip`.
 
-GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.0.0` publishes it under
-[Releases](https://github.com/Luochenghuang/mac-drive-mount/releases).
+GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.1.0` publishes it under
+[Releases](https://github.com/Luochenghuang/pomona-drive/releases).
+
+## Name
+
+Pomona is the Roman goddess of fruit trees.
 
 ## License
 

@@ -1,4 +1,4 @@
-"""Regenerate docs/images from the real GUI, filled with sample data (no drives or service needed)."""
+"""Regenerate assets/app.ico from src/pomona/logo.png, and docs/images from the real GUI with sample data (no drives or service needed)."""
 import ctypes
 import os
 import sys
@@ -11,7 +11,7 @@ import win32gui  # noqa: E402
 import win32ui  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from macmount import gui  # noqa: E402
+from pomona import gui  # noqa: E402
 
 
 def vol(key, name, fstype, size, state, letter=None, encrypted=False, automount=True):
@@ -55,7 +55,11 @@ class ShotDialog(gui.UnlockDialog):
         self.destroy()
 
 
+gui.make_logo(256).save(os.path.join(ROOT, "assets", "app.ico"),
+                        sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+
 root = tk.Tk()
+gui.set_window_icon(root)
 win = gui.ManagerWindow(root, standalone=True)
 root.update()
 win.tree.selection_set("a")

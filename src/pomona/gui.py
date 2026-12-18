@@ -1,4 +1,4 @@
-"""Mac Drive Manager: tray icon + window for unlocking and managing Mac drives.
+"""Pomona Drive: tray icon + window for unlocking and managing Mac drives.
 
 Runs in the user's session and talks to the service over its named pipe, so
 it needs no admin rights. Started at logon with ``--tray``: it sits in the
@@ -15,6 +15,7 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 from .ipc import ServiceUnavailable, call
+from .logo import make_logo
 
 POLL_MS = 4000
 STATE_TEXT = {
@@ -31,17 +32,12 @@ def _size(n: int) -> str:
     return ""
 
 
-def make_icon_image(size: int = 64):
-    from PIL import Image, ImageDraw
+def set_window_icon(root: tk.Tk) -> None:
+    """Use the app logo for this window and every window opened from it."""
+    from PIL import ImageTk
 
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    s = size / 64
-    d.rounded_rectangle((4 * s, 14 * s, 60 * s, 50 * s), radius=8 * s, fill=(60, 64, 72, 255))
-    d.rounded_rectangle((8 * s, 18 * s, 56 * s, 46 * s), radius=6 * s, fill=(225, 228, 233, 255))
-    d.ellipse((42 * s, 36 * s, 50 * s, 44 * s), fill=(52, 199, 89, 255))
-    d.rectangle((14 * s, 24 * s, 36 * s, 28 * s), fill=(120, 124, 132, 255))
-    return img
+    root.app_icons = [ImageTk.PhotoImage(make_logo(n), master=root) for n in (64, 32, 16)]  # keep a reference
+    root.iconphoto(True, *root.app_icons)
 
 
 class UnlockDialog(simpledialog.Dialog):
@@ -90,7 +86,7 @@ class ManagerWindow:
         self.root = root
         self.standalone = standalone
         self.win = root if standalone else tk.Toplevel(root)
-        self.win.title("Mac Drive Manager")
+        self.win.title("Pomona Drive")
         self.win.geometry("820x340")
         self.win.protocol("WM_DELETE_WINDOW", self.close)
         self.vols: list[dict] = []
@@ -209,10 +205,10 @@ class ManagerWindow:
         try:
             r = call(cmd, key=v["key"], **kw)
         except ServiceUnavailable as e:
-            messagebox.showerror("Mac Drive Manager", str(e), parent=self.win)
+            messagebox.showerror("Pomona Drive", str(e), parent=self.win)
             return
         if not r.get("ok"):
-            messagebox.showerror("Mac Drive Manager", r.get("error", "Failed"), parent=self.win)
+            messagebox.showerror("Pomona Drive", r.get("error", "Failed"), parent=self.win)
             return
         self.refresh(result=r)
 
@@ -251,6 +247,7 @@ class TrayApp:
     def __init__(self):
         self.root = tk.Tk()
         self.root.withdraw()
+        set_window_icon(self.root)
         self.q: queue.Queue = queue.Queue()
         self.window: ManagerWindow | None = None
         self.prompted: set[str] = set()
@@ -258,10 +255,10 @@ class TrayApp:
         import pystray
 
         menu = pystray.Menu(
-            pystray.MenuItem("Open Mac Drive Manager", lambda: self.q.put("open"), default=True),
+            pystray.MenuItem("Open Pomona Drive", lambda: self.q.put("open"), default=True),
             pystray.MenuItem("Exit", lambda: self.q.put("exit")),
         )
-        self.icon = pystray.Icon("MacDriveMount", make_icon_image(), "Mac Drive Mount", menu)
+        self.icon = pystray.Icon("PomonaDrive", make_logo(64), "Pomona Drive", menu)
         self.icon.run_detached()
 
     def run(self):
@@ -325,15 +322,12 @@ def _single_instance(name: str) -> bool:
 
 def main() -> int:
     if "--tray" in sys.argv:
-        if not _single_instance("Local\\MacDriveMountTray"):
+        if not _single_instance("Local\\PomonaDriveTray"):
             return 0
         TrayApp().run()
     else:
         root = tk.Tk()
-        try:
-            root.iconphoto(True, __import__("PIL.ImageTk", fromlist=["ImageTk"]).PhotoImage(make_icon_image()))
-        except Exception:  # noqa: BLE001
-            pass
+        set_window_icon(root)
         ManagerWindow(root, standalone=True)
         root.mainloop()
     return 0

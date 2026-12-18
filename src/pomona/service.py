@@ -1,13 +1,13 @@
-"""The background manager: runs as the "MacDriveMount" Windows service.
+"""The background manager: runs as the "PomonaDrive" Windows service.
 
 * Every few seconds it scans all physical disks for APFS/HFS+ volumes.
-* Volumes that should be mounted get a worker process (``macmount worker``)
+* Volumes that should be mounted get a worker process (``pomona worker``)
   that serves the filesystem through WinFsp on a drive letter. Because the
   service runs as LocalSystem, the drive letters are global and visible to
   every user, and they come back by themselves after a restart.
 * Encrypted APFS volumes are mounted with a password remembered in the config
   (DPAPI-encrypted) or one given this session through the named pipe by the
-  Mac Drive Manager app / CLI.
+  Pomona Drive app / CLI.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from . import config as cfgmod
 from .config import Config, LOG_DIR, PIPE_NAME
 from .volumes import VolumeInfo, check_password, scan_all
 
-log = logging.getLogger("macmount.service")
+log = logging.getLogger("pomona.service")
 
 SCAN_INTERVAL = 5
 MAX_RETRIES = 3
@@ -36,7 +36,7 @@ CREATE_NO_WINDOW = 0x08000000
 def worker_command() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, "worker"]
-    return [sys.executable, "-m", "macmount", "worker"]
+    return [sys.executable, "-m", "pomona", "worker"]
 
 
 def used_letters() -> set[str]:
@@ -65,7 +65,7 @@ class Manager:
 
     # -- main loop ---------------------------------------------------------
     def run(self) -> None:
-        log.info("Mac Drive Mount service starting")
+        log.info("Pomona Drive service starting")
         threading.Thread(target=self._pipe_server, daemon=True).start()
         while not self.stop_event.is_set():
             try:
@@ -330,7 +330,7 @@ def setup_logging(name: str) -> None:
 # --------------------------------------------------------------------------
 # Windows service wrapper
 # --------------------------------------------------------------------------
-SERVICE_NAME = "MacDriveMount"
+SERVICE_NAME = "PomonaDrive"
 
 
 def run_as_service() -> None:
@@ -338,9 +338,9 @@ def run_as_service() -> None:
     import win32service
     import win32serviceutil
 
-    class MacDriveMountService(win32serviceutil.ServiceFramework):
+    class PomonaDriveService(win32serviceutil.ServiceFramework):
         _svc_name_ = SERVICE_NAME
-        _svc_display_name_ = "Mac Drive Mount"
+        _svc_display_name_ = "Pomona Drive"
         _svc_description_ = "Mounts macOS (APFS / HFS+) drives as Windows drive letters."
 
         def __init__(self, args):
@@ -354,11 +354,11 @@ def run_as_service() -> None:
         def SvcDoRun(self):
             cfgmod.secure_data_dir()
             setup_logging("service.log")
-            servicemanager.LogInfoMsg("Mac Drive Mount started")
+            servicemanager.LogInfoMsg("Pomona Drive started")
             self.manager.run()
 
     servicemanager.Initialize(SERVICE_NAME, None)
-    servicemanager.PrepareToHostSingle(MacDriveMountService)
+    servicemanager.PrepareToHostSingle(PomonaDriveService)
     servicemanager.StartServiceCtrlDispatcher()
 
 
@@ -374,7 +374,7 @@ def install_service(exe: str) -> None:
         time.sleep(2)
         sc("config", SERVICE_NAME, "binPath=", bin_path, "start=", "auto")
     else:
-        sc("create", SERVICE_NAME, "binPath=", bin_path, "start=", "auto", "DisplayName=", "Mac Drive Mount")
+        sc("create", SERVICE_NAME, "binPath=", bin_path, "start=", "auto", "DisplayName=", "Pomona Drive")
     sc("description", SERVICE_NAME, "Mounts macOS (APFS / HFS+) drives as Windows drive letters.")
     sc("failure", SERVICE_NAME, "reset=", "86400", "actions=", "restart/5000/restart/10000/restart/60000")
     cfgmod.secure_data_dir()

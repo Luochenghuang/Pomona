@@ -1,4 +1,4 @@
-# Builds dist\MacDriveMount-x.y.z.zip. With -Setup, also builds a setup .exe (needs Inno Setup 6; not tested).
+# Builds dist\PomonaDrive-x.y.z.zip. With -Setup, also builds a setup .exe (needs Inno Setup 6; not tested).
 param([switch]$Setup)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -17,13 +17,13 @@ if ((Get-FileHash installer\redist\winfsp.msi -Algorithm SHA256).Hash -ne "36ce0
     throw "winfsp.msi is not the expected file. Delete installer\redist\winfsp.msi and try again."
 }
 
-.\.venv\Scripts\pyinstaller --noconfirm --clean macmount.spec
+.\.venv\Scripts\pyinstaller --noconfirm --clean pomona.spec
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 
-$pkg = "dist\MacDriveMount-1.0.0"
+$pkg = "dist\PomonaDrive-1.1.0"
 foreach ($old in $pkg, "$pkg.zip") { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 New-Item -ItemType Directory $pkg | Out-Null
-Copy-Item dist\MacDriveMount "$pkg\app" -Recurse
+Copy-Item dist\PomonaDrive "$pkg\app" -Recurse
 Copy-Item installer\install.cmd, installer\install.ps1, installer\uninstall.ps1, README.md, THIRD_PARTY_NOTICES.md, installer\redist\winfsp.msi $pkg
 Copy-Item docs "$pkg\docs" -Recurse
 if (Test-Path LICENSE) { Copy-Item LICENSE $pkg }
@@ -37,5 +37,5 @@ $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
           "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
           "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 not found" }
-& $iscc installer\MacDriveMount.iss
+& $iscc installer\PomonaDrive.iss
 if ($LASTEXITCODE) { throw "Inno Setup failed" }

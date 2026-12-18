@@ -9,7 +9,7 @@
 
 ## Install
 
-1. Download `MacDriveMount-1.0.0.zip` from [Releases](https://github.com/Luochenghuang/mac-drive-mount/releases).
+1. Download `PomonaDrive-1.1.0.zip` from [Releases](https://github.com/Luochenghuang/pomona-drive/releases).
 2. Right-click the zip and choose **Extract All**. Don't run anything from inside the zip.
 3. Open the extracted folder and double-click **install.cmd** (type *Windows Command Script*).
 4. Approve the administrator prompt. The app is not code-signed, so if Windows shows
@@ -36,19 +36,19 @@
 
 ## Disconnect a drive
 
-Close any files you have open from it, open **Mac Drive Manager**, select the drive and click **Unmount**.
+Close any files you have open from it, open **Pomona Drive**, select the drive and click **Unmount**.
 
 An unsaved password is remembered until you unplug the drive or restart the PC.
 
 ## If something goes wrong
 
-* Open **Mac Drive Manager** from the Start menu and check the **Status** column.
-* Logs are in `%ProgramData%\MacDriveMount\logs` (administrator rights needed).
-* Check that the **Mac Drive Mount** service is running in `services.msc`.
+* Open **Pomona Drive** from the Start menu and check the **Status** column.
+* Logs are in `%ProgramData%\PomonaDrive\logs` (administrator rights needed).
+* Check that the **Pomona Drive** service is running in `services.msc`.
 
 ## Uninstall
 
-1. Go to **Settings > Apps > Installed apps > Mac Drive Mount > Uninstall**. This also deletes the app's
+1. Go to **Settings > Apps > Installed apps > Pomona Drive > Uninstall**. This also deletes the app's
    settings and saved passwords.
 2. WinFsp stays, because other programs may use it. Uninstall it from the same list if you don't need it.
 

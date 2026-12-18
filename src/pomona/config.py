@@ -1,4 +1,4 @@
-"""Persistent settings in %ProgramData%\\MacDriveMount (SYSTEM/Administrators only).
+"""Persistent settings in %ProgramData%\\PomonaDrive (SYSTEM/Administrators only).
 
 Remembered passwords are encrypted with DPAPI under the account that runs the
 service (LocalSystem), so only that account on this machine can decrypt them.
@@ -11,12 +11,13 @@ import os
 import subprocess
 import threading
 
-APP_NAME = "MacDriveMount"
-DATA_DIR = os.environ.get("MACMOUNT_DATA_DIR") or os.path.join(
+APP_NAME = "PomonaDrive"
+DATA_DIR = os.environ.get("POMONA_DATA_DIR") or os.path.join(
     os.environ.get("ProgramData", r"C:\ProgramData"), APP_NAME)
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 LOG_DIR = os.path.join(DATA_DIR, "logs")
-PIPE_NAME = os.environ.get("MACMOUNT_PIPE") or r"\\.\pipe\MacDriveMount"
+PIPE_NAME = os.environ.get("POMONA_PIPE") or r"\\.\pipe\PomonaDrive"
+# Kept from the app's first name, so passwords saved by 1.0.0 still decrypt.
 _ENTROPY = b"MacDriveMount/v1"
 
 DEFAULTS = {

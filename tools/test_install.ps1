@@ -1,0 +1,82 @@
+# End-to-end test for GitHub Actions: install 1.0.0, upgrade, restart the service, uninstall.
+# It changes the whole PC, so it refuses to run anywhere else.
+param([Parameter(Mandatory)][string]$NewZip)
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+if ($env:GITHUB_ACTIONS -ne "true") { throw "Only run this on a throwaway GitHub Actions machine." }
+
+$work = Join-Path $env:RUNNER_TEMP "pomona-test"
+New-Item -ItemType Directory -Force $work | Out-Null
+
+function Get-Checked($Url, $Out, $Sha) {
+    Invoke-WebRequest $Url -UseBasicParsing -OutFile $Out
+    if ((Get-FileHash $Out -Algorithm SHA256).Hash -ne $Sha) { throw "Unexpected file from $Url" }
+}
+function Assert($Condition, $What) {
+    if (-not $Condition) { throw "FAILED: $What" }
+    Write-Host "ok: $What"
+}
+function Wait-Mounted($Exe) {
+    foreach ($i in 1..30) {
+        $line = & $Exe list | Where-Object { $_ -match "^[D-Z]:\s+mounted\s+Encrypted" } | Select-Object -First 1
+        if ($line) { return $line.Substring(0, 2) }
+        Start-Sleep 2
+    }
+    & $Exe list | Out-Host
+    Get-ChildItem "$env:ProgramData\*Drive*\logs\*" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-Content $_ -Tail 30 } | Out-Host
+    throw "FAILED: the test volume was not mounted"
+}
+
+# Encrypted APFS sample (password: "password") from the dissect.apfs test suite.
+$gz = "$work\encrypted.bin.gz"; $img = "$work\encrypted.img"
+Get-Checked "https://media.githubusercontent.com/media/fox-it/dissect.apfs/69323d3be2e21624fdd9f424cf70b8810f50c7da/tests/_data/encrypted.bin.gz" $gz "9780647470fd4a818c0c7ae86f70f2b7d39c48a5ccf2f89f0f2bd47d35915f1d"
+$in = New-Object IO.Compression.GZipStream([IO.File]::OpenRead($gz), [IO.Compression.CompressionMode]::Decompress)
+$out = [IO.File]::Create($img); $in.CopyTo($out); $out.Close(); $in.Close()
+
+Write-Host "== Install 1.0.0 (Mac Drive Mount)"
+Invoke-WebRequest "https://github.com/Luochenghuang/mac-drive-mount/releases/download/v1.0.0/MacDriveMount-1.0.0.zip" -UseBasicParsing -OutFile "$work\old.zip"
+Expand-Archive "$work\old.zip" "$work\old"
+"" | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work\old\install.ps1" | Out-Host
+$oldExe = "$env:ProgramFiles\Mac Drive Mount\macmount.exe"
+Assert ((Get-Service MacDriveMount).Status -eq "Running") "old service is running"
+Stop-Service MacDriveMount
+$json = @{ images = @($img) } | ConvertTo-Json
+[IO.File]::WriteAllText("$env:ProgramData\MacDriveMount\config.json", $json)
+Start-Service MacDriveMount
+Start-Sleep 8
+& $oldExe unlock Encrypted --password password --remember | Out-Host
+$d = Wait-Mounted $oldExe
+Assert ([IO.File]::ReadAllBytes("$d\dir\compressed-zlib-fork").Length -eq 7873) "old version reads a file from $d"
+
+Write-Host "== Upgrade to Pomona Drive"
+Expand-Archive $NewZip "$work\new"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work\new\install.ps1" -Quiet | Out-Host
+Assert ($LASTEXITCODE -eq 0) "installer succeeded"
+$exe = "$env:ProgramFiles\Pomona Drive\pomona.exe"
+$d = Wait-Mounted $exe
+Assert $true "encrypted volume mounted on $d with the password saved by 1.0.0"
+Assert ([IO.File]::ReadAllBytes("$d\dir\compressed-zlib-fork").Length -eq 7873) "new version reads a file"
+$wrote = $true; try { [IO.File]::WriteAllText("$d\x.txt", "x") } catch { $wrote = $false }
+Assert (-not $wrote) "writing is refused"
+Assert (-not (Get-Service MacDriveMount -ErrorAction SilentlyContinue)) "old service is gone"
+Assert (-not (Test-Path "$env:ProgramFiles\Mac Drive Mount")) "old program folder is gone"
+Assert (-not (Test-Path "$env:ProgramData\MacDriveMount")) "old settings folder is gone"
+Assert (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MacDriveMount")) "old Installed apps entry is gone"
+Assert ((Get-Process PomonaDrive -ErrorAction SilentlyContinue) -ne $null) "tray app is running"
+Assert ((Get-CimInstance Win32_Service -Filter "Name='PomonaDrive'").StartMode -eq "Auto") "service starts with Windows"
+
+Write-Host "== Restart the service, as after a reboot"
+Restart-Service PomonaDrive
+Start-Sleep 3
+$d = Wait-Mounted $exe
+Assert (Test-Path "$d\hardlink") "volume came back on $d without asking for the password"
+
+Write-Host "== Uninstall"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Pomona Drive\uninstall.ps1" | Out-Host
+Start-Sleep 8
+Assert (-not (Get-Service PomonaDrive -ErrorAction SilentlyContinue)) "service is gone"
+Assert (-not (Test-Path "$d\hardlink")) "drive letter is gone"
+Assert (-not (Test-Path "$env:ProgramFiles\Pomona Drive")) "program folder is gone"
+Assert (-not (Test-Path "$env:ProgramData\PomonaDrive")) "settings and saved passwords are gone"
+Assert (-not (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run").PomonaDrive) "startup entry is gone"
+Write-Host "All install tests passed."

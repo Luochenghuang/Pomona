@@ -1,5 +1,5 @@
 import sys
 
-from macmount.gui import main
+from pomona.gui import main
 
 sys.exit(main())

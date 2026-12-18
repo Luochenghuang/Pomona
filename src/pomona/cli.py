@@ -1,4 +1,4 @@
-"""Command-line entry point: ``macmount.exe <command>``."""
+"""Command-line entry point: ``pomona.exe <command>``."""
 from __future__ import annotations
 
 import argparse
@@ -44,7 +44,7 @@ def _resolve(vols: list[dict], ident: str) -> dict:
     matches = [v for v in vols if v["key"].startswith(ident_l) or ident_l in v["name"].lower()]
     if len(matches) == 1:
         return matches[0]
-    sys.exit(f"No single volume matches {ident!r}. Run 'macmount list'.")
+    sys.exit(f"No single volume matches {ident!r}. Run 'pomona list'.")
 
 
 def cmd_worker() -> int:
@@ -100,7 +100,7 @@ def cmd_mount_now(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="macmount", description="Mount macOS (APFS/HFS+) drives on Windows.")
+    p = argparse.ArgumentParser(prog="pomona", description="Mount macOS (APFS/HFS+) drives on Windows.")
     sub = p.add_subparsers(dest="cmd", metavar="command")
     sub.add_parser("list", help="show detected macOS volumes and their state")
     s = sub.add_parser("unlock", help="unlock an encrypted volume and mount it")

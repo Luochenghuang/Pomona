@@ -19,6 +19,6 @@ def call(cmd: str, **kw) -> dict:
         data = win32pipe.CallNamedPipe(PIPE_NAME, req, 1 << 20, 30000)
     except pywintypes.error as e:
         raise ServiceUnavailable(
-            "The Mac Drive Mount service is not running. Start it from services.msc "
+            "The Pomona Drive service is not running. Start it from services.msc "
             f"or reinstall the app. ({e.strerror})") from e
     return json.loads(data.decode("utf-8"))
