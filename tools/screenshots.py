@@ -21,6 +21,7 @@ def vol(key, name, fstype, size, state, letter=None, encrypted=False, automount=
 
 VOLS = [
     vol("a", "Photos", "apfs", 1000.2e9, "mounted", "M"),
+    vol("d", "Projects", "apfs", 500.1e9, "writable", "N", encrypted=True),
     vol("b", "Private Backup", "apfs", 500.1e9, "locked", encrypted=True),
     vol("c", "Old Archive", "hfs", 250.0e9, "unmounted", automount=False),
 ]
@@ -64,5 +65,5 @@ win = gui.ManagerWindow(root, standalone=True)
 root.update()
 win.tree.selection_set("a")
 capture(root, "manager.png")
-ShotDialog(root, VOLS[1])
+ShotDialog(root, next(v for v in VOLS if v["state"] == "locked"))
 root.destroy()
