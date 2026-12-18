@@ -14,10 +14,14 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
+from . import __version__
 from .ipc import ServiceUnavailable, call
 from .logo import make_logo
 
 POLL_MS = 4000
+COPYRIGHT = "© 2026 Luocheng Huang. Free software under the GNU GPLv3, with no warranty."
+HOME_URL = "https://github.com/Luochenghuang/Pomona"
+WINFSP_URL = "https://github.com/winfsp/winfsp"
 STATE_TEXT = {
     "mounted": "Mounted", "mounting": "Mounting…", "locked": "Locked (password needed)",
     "unmounted": "Not mounted", "error": "Error",
@@ -41,6 +45,32 @@ def set_window_icon(root: tk.Tk) -> None:
         root.iconphoto(True, *root.app_icons)
     except (ImportError, OSError, tk.TclError):
         pass  # a missing icon must not stop the app from opening
+
+
+class AboutDialog(simpledialog.Dialog):
+    """Version, license and credits. WinFsp's FLOSS exception requires its notice and link in the app."""
+
+    def __init__(self, parent):
+        super().__init__(parent, title="About Pomona Drive")
+
+    def body(self, master):
+        def line(text, url=None, **kw):
+            label = ttk.Label(master, text=text, **kw)
+            label.pack(anchor="w", pady=(0, 6))
+            if url:
+                label.config(foreground="#0a5fb4", cursor="hand2")
+                label.bind("<Button-1>", lambda e: os.startfile(url))
+
+        line(f"Pomona Drive {__version__}", font=("Segoe UI", 12, "bold"))
+        line(COPYRIGHT)
+        line(HOME_URL, HOME_URL)
+        line("WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos")
+        line(WINFSP_URL, WINFSP_URL)
+        line("Other components are listed in THIRD_PARTY_NOTICES.md in the program folder.")
+
+    def buttonbox(self):
+        ttk.Button(self, text="Close", command=self.cancel).pack(pady=(0, 10))
+        self.bind("<Escape>", self.cancel)
 
 
 class UnlockDialog(simpledialog.Dialog):
@@ -107,14 +137,12 @@ class ManagerWindow:
         self.status = ttk.Label(self.win, text="", foreground="#555")
         self.status.pack(fill="x", padx=10)
 
-        ttk.Label(self.win, text="© 2026 Luocheng Huang. Free software under the GNU GPLv3, with no warranty.", foreground="#555").pack(
-            side="bottom", fill="x", padx=10, pady=(0, 6))
-        # Notice and link required by the WinFsp FLOSS exception.
-        notice = ttk.Label(self.win, foreground="#555", cursor="hand2",
-                           text="Uses WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos  "
-                                "https://github.com/winfsp/winfsp")
-        notice.pack(side="bottom", fill="x", padx=10)
-        notice.bind("<Button-1>", lambda e: os.startfile("https://github.com/winfsp/winfsp"))
+        footer = ttk.Frame(self.win)
+        footer.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
+        ttk.Label(footer, text=COPYRIGHT, foreground="#555").pack(side="left")
+        about = ttk.Label(footer, text="About", foreground="#0a5fb4", cursor="hand2")
+        about.pack(side="right")
+        about.bind("<Button-1>", lambda e: AboutDialog(self.win))
 
         bar = ttk.Frame(self.win)
         bar.pack(fill="x", padx=8, pady=8)

@@ -20,7 +20,7 @@ if ((Get-FileHash installer\redist\winfsp.msi -Algorithm SHA256).Hash -ne "36ce0
 .\.venv\Scripts\pyinstaller --noconfirm --clean pomona.spec
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 
-$pkg = "dist\PomonaDrive-1.1.0"
+$pkg = "dist\PomonaDrive-1.1.1"
 foreach ($old in $pkg, "$pkg.zip") { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 New-Item -ItemType Directory $pkg | Out-Null
 Copy-Item dist\PomonaDrive "$pkg\app" -Recurse

@@ -26,7 +26,7 @@ jobs:
       - name: Check the packaged program
         shell: powershell
         run: |
-          $pkg = "dist\PomonaDrive-1.1.0"
+          $pkg = "dist\PomonaDrive-1.1.1"
           & "$pkg\app\pomona.exe" --help
           if ($LASTEXITCODE) { throw "pomona.exe does not start" }
           foreach ($arg in "--window", "--tray") {
@@ -42,11 +42,11 @@ jobs:
           if (Get-ChildItem $pkg -Recurse -Include "libcrypto*", "libssl*") { throw "OpenSSL must not be bundled" }
       - name: Test install, upgrade, service restart and uninstall
         shell: powershell
-        run: .\tools\test_install.ps1 -NewZip dist\PomonaDrive-1.1.0.zip
+        run: .\tools\test_install.ps1 -NewZip dist\PomonaDrive-1.1.1.zip
       - uses: actions/upload-artifact@v4
         with:
           name: PomonaDrive
-          path: dist/PomonaDrive-1.1.0.zip
+          path: dist/PomonaDrive-1.1.1.zip
           if-no-files-found: error
 
   release:

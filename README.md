@@ -17,7 +17,7 @@ normal Windows drive letters. Mounts are **read-only** and are designed to come 
 
 **Step-by-step: [install guide](docs/INSTALL.md).** In short:
 
-Extract `PomonaDrive-1.1.0.zip` (from [Releases](https://github.com/Luochenghuang/Pomona/releases)), double-click
+Extract `PomonaDrive-1.1.1.zip` (from [Releases](https://github.com/Luochenghuang/Pomona/releases)), double-click
 **install.cmd** and approve the admin prompt. It:
 
 1. installs [WinFsp](https://winfsp.dev) (the user-mode file system driver) if it isn't already installed,
@@ -82,9 +82,9 @@ Logs: `%ProgramData%\PomonaDrive\logs\` (service.log plus one worker log per vol
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\PomonaDrive-1.1.0.zip`.
+Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\PomonaDrive-1.1.1.zip`.
 
-GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.1.0` publishes it under
+GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.1.1` publishes it under
 [Releases](https://github.com/Luochenghuang/Pomona/releases).
 
 ## Name
