@@ -12,12 +12,12 @@ volume=
 cleanup() {
   if [[ -n "$volume" && -n "${mnt:-}" ]]; then diskutil unmount "$volume" || true; fi
   if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
-  rm -f "$tmp/overlay" "$tmp/fsck.log"
+  rm -f "$tmp/fsck.log"
   rmdir "$tmp"
 }
 trap cleanup EXIT
 
-disk=$(hdiutil attach -nomount -shadow "$tmp/overlay" -imagekey diskimage-class=CRawDiskImage "$image" | awk 'NR==1{print $1}')
+disk=$(hdiutil attach -readonly -nomount -imagekey diskimage-class=CRawDiskImage "$image" | awk 'NR==1{print $1}')
 [[ "$disk" =~ ^/dev/disk[0-9]+$ ]]
 store=$(diskutil list "$disk" | awk '/Apple_APFS/{print $NF; exit}')
 [[ "$store" =~ ^${disk#/dev/}s[0-9]+$ ]]
@@ -34,15 +34,16 @@ if ! result=$(diskutil apfs unlockVolume "$volume" -passphrase apfs-TEST -nomoun
   diskutil apfs unlockVolume "$volume" -passphrase apfs-TEST -nomount
 fi
 
-# -n forbids repairs, -F requires decryption and -W fails on warnings.
-sudo -n /sbin/fsck_apfs -n -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log"
-grep -q 'appears to be OK' "$tmp/fsck.log"
-if grep -iE '^(error|warning):' "$tmp/fsck.log"; then exit 1; fi
-
+# Mount read-only first so the filesystem has the live decryption context.
 diskutil mount readOnly "$volume"
 mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
 [[ "$mnt" == /Volumes/SingleVolume* && -d "$mnt" ]]
 test "$(cat "$mnt/original.txt")" = 'from macOS'
+# -l verifies the mounted filesystem, -n forbids repairs, -F requires
+# decryption, and -W fails on warnings. Check before and after Windows.
+sudo -n /sbin/fsck_apfs -n -l -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log"
+grep -q 'appears to be OK' "$tmp/fsck.log"
+if grep -iE '^(error|warning):' "$tmp/fsck.log"; then exit 1; fi
 if [[ $mode == --written ]]; then
   test "$(cat "$mnt/PomonaTest/saved.txt")" = 'test data'
   test ! -e "$mnt/PomonaTest/delete"
