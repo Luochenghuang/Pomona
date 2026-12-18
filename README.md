@@ -1,3 +1,5 @@
+<p align="center"><img src="src/pomona/logo.png" width="180" alt="Pomona Drive logo: a red pomegranate with the letter P, sitting on a drive"></p>
+
 # Pomona Drive
 
 **Open Mac drives on Windows.**

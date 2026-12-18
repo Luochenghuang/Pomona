@@ -26,6 +26,8 @@ New-Item -ItemType Directory $pkg | Out-Null
 Copy-Item dist\PomonaDrive "$pkg\app" -Recurse
 Copy-Item installer\install.cmd, installer\install.ps1, installer\uninstall.ps1, README.md, THIRD_PARTY_NOTICES.md, installer\redist\winfsp.msi $pkg
 Copy-Item docs "$pkg\docs" -Recurse
+New-Item -ItemType Directory "$pkg\src\pomona" | Out-Null
+Copy-Item src\pomona\logo.png "$pkg\src\pomona"  # shown in the README
 if (Test-Path LICENSE) { Copy-Item LICENSE $pkg }
 .\.venv\Scripts\python tools\collect_licenses.py "$pkg\licenses"
 if ($LASTEXITCODE) { throw "Collecting licenses failed" }

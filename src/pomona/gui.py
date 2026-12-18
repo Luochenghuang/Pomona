@@ -34,10 +34,13 @@ def _size(n: int) -> str:
 
 def set_window_icon(root: tk.Tk) -> None:
     """Use the app logo for this window and every window opened from it."""
-    from PIL import ImageTk
+    try:
+        from PIL import ImageTk
 
-    root.app_icons = [ImageTk.PhotoImage(make_logo(n), master=root) for n in (64, 32, 16)]  # keep a reference
-    root.iconphoto(True, *root.app_icons)
+        root.app_icons = [ImageTk.PhotoImage(make_logo(n), master=root) for n in (64, 32, 16)]  # keep a reference
+        root.iconphoto(True, *root.app_icons)
+    except (ImportError, OSError, tk.TclError):
+        pass  # a missing icon must not stop the app from opening
 
 
 class UnlockDialog(simpledialog.Dialog):

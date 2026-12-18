@@ -33,28 +33,44 @@ Get-Checked "https://media.githubusercontent.com/media/fox-it/dissect.apfs/69323
 $in = New-Object IO.Compression.GZipStream([IO.File]::OpenRead($gz), [IO.Compression.CompressionMode]::Decompress)
 $out = [IO.File]::Create($img); $in.CopyTo($out); $out.Close(); $in.Close()
 
-Write-Host "== Install 1.0.0 (Mac Drive Mount)"
-Invoke-WebRequest "https://github.com/Luochenghuang/mac-drive-mount/releases/download/v1.0.0/MacDriveMount-1.0.0.zip" -UseBasicParsing -OutFile "$work\old.zip"
-Expand-Archive "$work\old.zip" "$work\old"
-"" | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work\old\install.ps1" | Out-Host
-$oldExe = "$env:ProgramFiles\Mac Drive Mount\macmount.exe"
-Assert ((Get-Service MacDriveMount).Status -eq "Running") "old service is running"
-Stop-Service MacDriveMount
+$exe = "$env:ProgramFiles\Pomona Drive\pomona.exe"
 $json = @{ images = @($img) } | ConvertTo-Json
-[IO.File]::WriteAllText("$env:ProgramData\MacDriveMount\config.json", $json)
-Start-Service MacDriveMount
-Start-Sleep 8
-& $oldExe unlock Encrypted --password password --remember | Out-Host
-$d = Wait-Mounted $oldExe
-Assert ([IO.File]::ReadAllBytes("$d\dir\compressed-zlib-fork").Length -eq 7873) "old version reads a file from $d"
+$upgrade = $true
+try {
+    Invoke-WebRequest "https://github.com/Luochenghuang/mac-drive-mount/releases/download/v1.0.0/MacDriveMount-1.0.0.zip" -UseBasicParsing -OutFile "$work\old.zip"
+} catch {
+    $upgrade = $false
+    Write-Host "::warning::Version 1.0.0 is no longer available, so only a fresh install is tested."
+}
 
-Write-Host "== Upgrade to Pomona Drive"
+if ($upgrade) {
+    Write-Host "== Install 1.0.0 (Mac Drive Mount)"
+    Expand-Archive "$work\old.zip" "$work\old"
+    "" | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work\old\install.ps1" | Out-Host
+    $oldExe = "$env:ProgramFiles\Mac Drive Mount\macmount.exe"
+    Assert ((Get-Service MacDriveMount).Status -eq "Running") "old service is running"
+    Stop-Service MacDriveMount
+    [IO.File]::WriteAllText("$env:ProgramData\MacDriveMount\config.json", $json)
+    Start-Service MacDriveMount
+    Start-Sleep 8
+    & $oldExe unlock Encrypted --password password --remember | Out-Host
+    $d = Wait-Mounted $oldExe
+    Assert ([IO.File]::ReadAllBytes("$d\dir\compressed-zlib-fork").Length -eq 7873) "old version reads a file from $d"
+}
+
+Write-Host "== Install Pomona Drive"
 Expand-Archive $NewZip "$work\new"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work\new\install.ps1" -Quiet | Out-Host
 Assert ($LASTEXITCODE -eq 0) "installer succeeded"
-$exe = "$env:ProgramFiles\Pomona Drive\pomona.exe"
+if (-not $upgrade) {
+    Stop-Service PomonaDrive
+    [IO.File]::WriteAllText("$env:ProgramData\PomonaDrive\config.json", $json)
+    Start-Service PomonaDrive
+    Start-Sleep 8
+    & $exe unlock Encrypted --password password --remember | Out-Host
+}
 $d = Wait-Mounted $exe
-Assert $true "encrypted volume mounted on $d with the password saved by 1.0.0"
+Assert $true "encrypted volume mounted on $d (password carried over from 1.0.0: $upgrade)"
 Assert ([IO.File]::ReadAllBytes("$d\dir\compressed-zlib-fork").Length -eq 7873) "new version reads a file"
 $wrote = $true; try { [IO.File]::WriteAllText("$d\x.txt", "x") } catch { $wrote = $false }
 Assert (-not $wrote) "writing is refused"
