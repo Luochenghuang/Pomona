@@ -1,7 +1,6 @@
 # Install guide
 
-> **Early version.** Physical drives, remounting after a restart and uninstalling have not been tested yet.
-> The app only reads from Mac drives, but keep a backup of anything important.
+> **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
 
 ## What you need
 

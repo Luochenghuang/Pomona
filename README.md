@@ -3,9 +3,7 @@
 Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
 normal Windows drive letters. Mounts are **read-only** and are designed to come back after a restart.
 
-> **Status: early, lightly tested.** Mounting, unlocking and reading APFS have been tested with sample disk
-> images, and the installer has been run on one PC. Physical drives, remounting after a restart, uninstalling and
-> native HFS+ volumes have not been tested yet. Keep backups.
+> **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
 
 ![Mac Drive Manager window, shown with sample data](docs/images/manager.png)
 

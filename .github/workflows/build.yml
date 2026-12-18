@@ -58,11 +58,11 @@ jobs:
           test -f "MacDriveMount-${TAG#v}.zip" || { echo "The tag does not match the version in build.ps1"; exit 1; }
           sha256sum "MacDriveMount-${TAG#v}.zip" | tee SHA256SUMS.txt
           cat > notes.md <<'NOTES'
-          Early version, lightly tested. Read-only access to APFS drives, including password-protected ones.
+          Read-only access to APFS drives, including password-protected ones.
 
           Download the **MacDriveMount** zip below, choose **Extract All**, then double-click **install.cmd**.
           If Windows offers to format or initialize your Mac drive, click **Cancel**.
 
-          Not tested yet: physical drives, remounting after a restart, uninstalling and native HFS+ volumes. Keep backups.
+          **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
           NOTES
           gh release create "$TAG" "MacDriveMount-${TAG#v}.zip" SHA256SUMS.txt --verify-tag --prerelease --title "Mac Drive Mount ${TAG#v}" --notes-file notes.md
