@@ -1,0 +1,6 @@
+libfsapfs-python>=20240101
+libfshfs-python>=20240101
+mfusepy>=3.0
+pywin32>=306
+pystray>=0.19
+pillow>=10

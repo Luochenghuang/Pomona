@@ -1,0 +1,343 @@
+"""Mac Drive Manager: tray icon + window for unlocking and managing Mac drives.
+
+Runs in the user's session and talks to the service over its named pipe, so
+it needs no admin rights. Started at logon with ``--tray``: it sits in the
+notification area and pops up a password prompt when an encrypted Mac drive
+that has no saved password is plugged in.
+"""
+from __future__ import annotations
+
+import os
+import queue
+import sys
+import threading
+import tkinter as tk
+from tkinter import messagebox, simpledialog, ttk
+
+from .ipc import ServiceUnavailable, call
+
+POLL_MS = 4000
+STATE_TEXT = {
+    "mounted": "Mounted", "mounting": "Mounting…", "locked": "Locked (password needed)",
+    "unmounted": "Not mounted", "error": "Error",
+}
+
+
+def _size(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or unit == "TB":
+            return f"{n:.1f} {unit}"
+        n /= 1000
+    return ""
+
+
+def make_icon_image(size: int = 64):
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    s = size / 64
+    d.rounded_rectangle((4 * s, 14 * s, 60 * s, 50 * s), radius=8 * s, fill=(60, 64, 72, 255))
+    d.rounded_rectangle((8 * s, 18 * s, 56 * s, 46 * s), radius=6 * s, fill=(225, 228, 233, 255))
+    d.ellipse((42 * s, 36 * s, 50 * s, 44 * s), fill=(52, 199, 89, 255))
+    d.rectangle((14 * s, 24 * s, 36 * s, 28 * s), fill=(120, 124, 132, 255))
+    return img
+
+
+class UnlockDialog(simpledialog.Dialog):
+    def __init__(self, parent, vol: dict):
+        self.vol = vol
+        self.result = None
+        super().__init__(parent, title="Unlock Mac drive")
+
+    def body(self, master):
+        ttk.Label(master, text=f"“{self.vol['name']}” is encrypted.", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        ttk.Label(master, text=self.vol["disk"]).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        ttk.Label(master, text="Password:").grid(row=2, column=0, sticky="w")
+        self.pw = ttk.Entry(master, show="•", width=34)
+        self.pw.grid(row=2, column=1, sticky="we", padx=(6, 0))
+        self.remember = tk.BooleanVar(value=False)
+        ttk.Checkbutton(master, text="Save password (mount automatically at startup without asking)",
+                        variable=self.remember).grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        self.err = ttk.Label(master, text="", foreground="#c0392b")
+        self.err.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        return self.pw
+
+    def validate(self):
+        pw = self.pw.get()
+        if not pw:
+            self.err.config(text="Enter the drive's password.")
+            return False
+        self.config(cursor="watch")
+        self.update()
+        try:
+            r = call("unlock", key=self.vol["key"], password=pw, remember=self.remember.get())
+        except ServiceUnavailable as e:
+            r = {"ok": False, "error": str(e)}
+        finally:
+            self.config(cursor="")
+        if not r.get("ok"):
+            self.err.config(text=r.get("error", "Failed"))
+            self.pw.select_range(0, tk.END)
+            return False
+        self.result = r
+        return True
+
+
+class ManagerWindow:
+    def __init__(self, root: tk.Tk, standalone: bool):
+        self.root = root
+        self.standalone = standalone
+        self.win = root if standalone else tk.Toplevel(root)
+        self.win.title("Mac Drive Manager")
+        self.win.geometry("820x340")
+        self.win.protocol("WM_DELETE_WINDOW", self.close)
+        self.vols: list[dict] = []
+
+        cols = ("letter", "name", "type", "size", "state", "auto")
+        self.tree = ttk.Treeview(self.win, columns=cols, show="headings", selectmode="browse")
+        for c, t, w in (("letter", "Drive", 60), ("name", "Volume", 220), ("type", "Format", 110),
+                        ("size", "Size", 80), ("state", "Status", 190), ("auto", "Auto-mount", 90)):
+            self.tree.heading(c, text=t)
+            self.tree.column(c, width=w, anchor="w")
+        self.tree.pack(fill="both", expand=True, padx=8, pady=(8, 4))
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_buttons())
+        self.tree.bind("<Double-1>", lambda e: self.primary_action())
+
+        self.status = ttk.Label(self.win, text="", foreground="#555")
+        self.status.pack(fill="x", padx=10)
+
+        ttk.Label(self.win, text="© 2026 Luocheng Huang", foreground="#555").pack(
+            side="bottom", fill="x", padx=10, pady=(0, 6))
+        # Notice and link required by the WinFsp FLOSS exception.
+        notice = ttk.Label(self.win, foreground="#555", cursor="hand2",
+                           text="Uses WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos  "
+                                "https://github.com/winfsp/winfsp")
+        notice.pack(side="bottom", fill="x", padx=10)
+        notice.bind("<Button-1>", lambda e: os.startfile("https://github.com/winfsp/winfsp"))
+
+        bar = ttk.Frame(self.win)
+        bar.pack(fill="x", padx=8, pady=8)
+        self.b_unlock = ttk.Button(bar, text="Unlock…", command=self.unlock)
+        self.b_mount = ttk.Button(bar, text="Mount", command=lambda: self.simple("mount"))
+        self.b_unmount = ttk.Button(bar, text="Unmount", command=lambda: self.simple("unmount"))
+        self.b_open = ttk.Button(bar, text="Open", command=self.open_drive)
+        self.b_letter = ttk.Button(bar, text="Drive letter…", command=self.change_letter)
+        self.b_auto = ttk.Button(bar, text="Toggle auto-mount", command=self.toggle_auto)
+        self.b_forget = ttk.Button(bar, text="Forget password", command=lambda: self.simple("forget"))
+        for b in (self.b_unlock, self.b_mount, self.b_unmount, self.b_open, self.b_letter, self.b_auto,
+                  self.b_forget):
+            b.pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Refresh", command=lambda: self.refresh("rescan")).pack(side="right")
+        self.refresh()
+        self._tick()
+
+    def close(self):
+        if self.standalone:
+            self.root.destroy()
+        else:
+            self.win.destroy()
+
+    def alive(self) -> bool:
+        try:
+            return bool(self.win.winfo_exists())
+        except tk.TclError:
+            return False
+
+    def _tick(self):
+        if self.alive():
+            self.refresh()
+            self.win.after(POLL_MS, self._tick)
+
+    def selected(self) -> dict | None:
+        sel = self.tree.selection()
+        return next((v for v in self.vols if v["key"] == sel[0]), None) if sel else None
+
+    def refresh(self, cmd: str = "status", result: dict | None = None):
+        try:
+            r = result or call(cmd)
+        except ServiceUnavailable as e:
+            self.status.config(text=str(e))
+            return
+        self.vols = r.get("volumes", [])
+        keep = self.tree.selection()
+        self.tree.delete(*self.tree.get_children())
+        for v in self.vols:
+            state = STATE_TEXT.get(v["state"], v["state"])
+            if v["state"] == "error" and v.get("error"):
+                state = f"Error: {v['error']}"
+            fmt = v["fstype"].upper().replace("HFS", "HFS+") + (" (encrypted)" if v["encrypted"] else "")
+            self.tree.insert("", "end", iid=v["key"], values=(
+                f"{v['letter']}:" if v["letter"] else "", v["name"], fmt, _size(v["size"]), state,
+                "On" if v["automount"] else "Off"))
+        if keep and self.tree.exists(keep[0]):
+            self.tree.selection_set(keep)
+        elif self.vols:
+            self.tree.selection_set(self.vols[0]["key"])
+        self.status.config(text="No Mac drives connected." if not self.vols else
+                           f"{len(self.vols)} Mac volume(s) found. Drives are read-only.")
+        self.update_buttons()
+
+    def update_buttons(self):
+        v = self.selected()
+        st = v["state"] if v else None
+
+        def en(b, on):
+            b.state(["!disabled"] if on else ["disabled"])
+        en(self.b_unlock, bool(v and v["encrypted"] and st in ("locked", "error", "unmounted")))
+        en(self.b_mount, bool(v and st in ("unmounted", "error") and not (v["encrypted"] and st == "locked")))
+        en(self.b_unmount, st in ("mounted", "mounting"))
+        en(self.b_open, st == "mounted")
+        en(self.b_letter, bool(v))
+        en(self.b_auto, bool(v))
+        en(self.b_forget, bool(v and v["remembered"]))
+
+    def primary_action(self):
+        v = self.selected()
+        if not v:
+            return
+        if v["state"] == "mounted":
+            self.open_drive()
+        elif v["state"] == "locked":
+            self.unlock()
+
+    def _do(self, cmd: str, **kw):
+        v = self.selected()
+        if not v:
+            return
+        try:
+            r = call(cmd, key=v["key"], **kw)
+        except ServiceUnavailable as e:
+            messagebox.showerror("Mac Drive Manager", str(e), parent=self.win)
+            return
+        if not r.get("ok"):
+            messagebox.showerror("Mac Drive Manager", r.get("error", "Failed"), parent=self.win)
+            return
+        self.refresh(result=r)
+
+    def simple(self, cmd: str):
+        self._do(cmd)
+
+    def unlock(self):
+        v = self.selected()
+        if v:
+            d = UnlockDialog(self.win, v)
+            if d.result:
+                self.refresh(result=d.result)
+
+    def open_drive(self):
+        v = self.selected()
+        if v and v["letter"]:
+            os.startfile(f"{v['letter']}:\\")
+
+    def change_letter(self):
+        v = self.selected()
+        if not v:
+            return
+        cur = v.get("preferred_letter") or v.get("letter") or ""
+        s = simpledialog.askstring("Drive letter", f"Drive letter for “{v['name']}” (D–Z, blank = automatic):",
+                                   initialvalue=cur, parent=self.win)
+        if s is not None:
+            self._do("set", letter=s.strip())
+
+    def toggle_auto(self):
+        v = self.selected()
+        if v:
+            self._do("set", automount=not v["automount"])
+
+
+class TrayApp:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.q: queue.Queue = queue.Queue()
+        self.window: ManagerWindow | None = None
+        self.prompted: set[str] = set()
+        self.prompting = False
+        import pystray
+
+        menu = pystray.Menu(
+            pystray.MenuItem("Open Mac Drive Manager", lambda: self.q.put("open"), default=True),
+            pystray.MenuItem("Exit", lambda: self.q.put("exit")),
+        )
+        self.icon = pystray.Icon("MacDriveMount", make_icon_image(), "Mac Drive Mount", menu)
+        self.icon.run_detached()
+
+    def run(self):
+        self.root.after(200, self._pump)
+        self.root.after(1500, self._watch)
+        self.root.mainloop()
+        self.icon.stop()
+
+    def _pump(self):
+        try:
+            while True:
+                msg = self.q.get_nowait()
+                if msg == "open":
+                    self.open()
+                elif msg == "exit":
+                    self.root.quit()
+                    return
+        except queue.Empty:
+            pass
+        self.root.after(200, self._pump)
+
+    def open(self):
+        if self.window and self.window.alive():
+            self.window.win.deiconify()
+            self.window.win.lift()
+            self.window.win.focus_force()
+        else:
+            self.window = ManagerWindow(self.root, standalone=False)
+
+    def _watch(self):
+        """Prompt for a password when a new locked drive shows up."""
+        try:
+            vols = call("status").get("volumes", [])
+        except ServiceUnavailable:
+            vols = []
+        present = {v["key"] for v in vols}
+        self.prompted &= present  # re-prompt after the drive is unplugged and plugged back in
+        if not self.prompting:
+            for v in vols:
+                if v["state"] == "locked" and v["automount"] and v["key"] not in self.prompted:
+                    self.prompted.add(v["key"])
+                    self.prompting = True
+                    try:
+                        self.icon.notify(f"“{v['name']}” is encrypted. Enter its password to mount it.",
+                                         "Mac drive connected")
+                    except Exception:  # noqa: BLE001 - notifications are best-effort
+                        pass
+                    UnlockDialog(self.root, v)
+                    self.prompting = False
+                    break
+        self.root.after(POLL_MS, self._watch)
+
+
+def _single_instance(name: str) -> bool:
+    import win32api
+    import win32event
+    import winerror
+    _single_instance.handle = win32event.CreateMutex(None, False, name)
+    return win32api.GetLastError() != winerror.ERROR_ALREADY_EXISTS
+
+
+def main() -> int:
+    if "--tray" in sys.argv:
+        if not _single_instance("Local\\MacDriveMountTray"):
+            return 0
+        TrayApp().run()
+    else:
+        root = tk.Tk()
+        try:
+            root.iconphoto(True, __import__("PIL.ImageTk", fromlist=["ImageTk"]).PhotoImage(make_icon_image()))
+        except Exception:  # noqa: BLE001
+            pass
+        ManagerWindow(root, standalone=True)
+        root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

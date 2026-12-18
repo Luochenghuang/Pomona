@@ -1,0 +1,16 @@
+# PyInstaller spec: builds dist\MacDriveMount\ with two executables sharing one runtime.
+#   macmount.exe         console: service host, mount worker, CLI
+#   MacDriveManager.exe  windowed: tray icon + manager window
+block_cipher = None
+hidden = ["win32timezone", "pyfsapfs", "pyfshfs", "mfusepy", "pystray._win32"]
+
+cli = Analysis(["entry_cli.py"], pathex=["src"], hiddenimports=hidden, excludes=["tkinter"])
+gui = Analysis(["entry_gui.py"], pathex=["src"], hiddenimports=hidden)
+
+cli_exe = EXE(PYZ(cli.pure), cli.scripts, [], exclude_binaries=True, name="macmount",
+              console=True, icon="assets/app.ico", version=None, uac_admin=False)
+gui_exe = EXE(PYZ(gui.pure), gui.scripts, [], exclude_binaries=True, name="MacDriveManager",
+              console=False, icon="assets/app.ico", uac_admin=False)
+
+coll = COLLECT(cli_exe, cli.binaries, cli.datas, gui_exe, gui.binaries, gui.datas,
+               name="MacDriveMount", strip=False, upx=False)
