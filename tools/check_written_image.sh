@@ -10,8 +10,7 @@ tmp=$(mktemp -d)
 disk=
 volume=
 cleanup() {
-  if [[ -n "$volume" && -n "${mnt:-}" ]]; then diskutil unmount "$volume" || true; fi
-  if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
+  if [[ -n "$disk" ]]; then diskutil eject "$disk" || return 1; fi
   rm -f "$tmp/fsck.log"
   rmdir "$tmp"
 }
@@ -54,9 +53,8 @@ if [[ $mode == --written ]]; then
 else
   test ! -e "$mnt/PomonaTest"
 fi
-diskutil unmount "$volume"
+diskutil eject "$disk"
 volume=
-hdiutil detach "$disk"
 disk=
 [[ $(shasum -a 256 "$image") == "$before" ]]
 echo "Apple's disk checker accepts the image and macOS reads every file correctly."

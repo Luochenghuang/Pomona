@@ -6,7 +6,7 @@ set -euo pipefail
 work=$(mktemp -d)
 disk=
 cleanup() {
-  if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
+  if [[ -n "$disk" ]]; then diskutil eject "$disk" || return 1; fi
   rm -f "$work/fixture.dmg"
   rmdir "$work"
 }
@@ -31,8 +31,9 @@ mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
 [[ "$mnt" == /Volumes/SingleVolume* && -d "$mnt" ]]
 printf 'from macOS' > "$mnt/original.txt"
 diskutil info -plist "$volume" | plutil -extract VolumeUUID raw - > volume-uuid.txt
-diskutil unmount "$volume"
-hdiutil detach "$disk"
+# Let Disk Arbitration coordinate the unmount and eject as one operation.
+# A separate hdiutil detach can race the APFS container releasing its store.
+diskutil eject "$disk"
 disk=
 mv "$work/fixture.dmg" original.dmg
 bash tools/check_written_image.sh original.dmg
