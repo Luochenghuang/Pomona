@@ -10,8 +10,7 @@
 
 ## Install
 
-1. Get `MacDriveMount-1.0.0.zip` from the repository's **Releases** page. If there is no release,
-   [build it yourself](../README.md#build).
+1. Download `MacDriveMount-1.0.0.zip` from [Releases](https://github.com/Luochenghuang/mac-drive-mount/releases).
 2. Right-click the zip and choose **Extract All**. Don't run anything from inside the zip.
 3. Open the extracted folder and double-click **install.cmd** (type *Windows Command Script*).
 4. Approve the administrator prompt. The app is not code-signed, so if Windows shows

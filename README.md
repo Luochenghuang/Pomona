@@ -15,7 +15,7 @@ normal Windows drive letters. Mounts are **read-only** and are designed to come 
 
 **Step-by-step: [install guide](docs/INSTALL.md).** In short:
 
-Extract `MacDriveMount-1.0.0.zip` (from Releases if available, or build it yourself, see below), double-click
+Extract `MacDriveMount-1.0.0.zip` (from [Releases](https://github.com/Luochenghuang/mac-drive-mount/releases)), double-click
 **install.cmd** and approve the admin prompt. It:
 
 1. installs [WinFsp](https://winfsp.dev) (the user-mode file system driver) if it isn't already installed,
@@ -77,8 +77,10 @@ Logs: `%ProgramData%\MacDriveMount\logs\` (service.log plus one worker log per v
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Needs 64-bit Python 3.10+. It downloads WinFsp and creates `dist\MacDriveMount-1.0.0.zip`. If Inno Setup 6
-is installed, it also builds a setup `.exe` from `installer\MacDriveMount.iss` (not tested yet).
+Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\MacDriveMount-1.0.0.zip`.
+
+GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.0.0` publishes it under
+[Releases](https://github.com/Luochenghuang/mac-drive-mount/releases).
 
 ## License
 

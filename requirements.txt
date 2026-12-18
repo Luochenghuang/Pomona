@@ -1,6 +1,9 @@
-libfsapfs-python>=20240101
-libfshfs-python>=20240101
-mfusepy>=3.0
-pywin32>=306
-pystray>=0.19
-pillow>=10
+libfsapfs-python==20261030
+libfshfs-python==20260922
+mfusepy==3.2.0
+pillow==12.3.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pystray==0.19.5
+pywin32==312
+six==1.17.0
