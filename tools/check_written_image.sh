@@ -10,10 +10,9 @@ tmp=$(mktemp -d)
 disk=
 volume=
 cleanup() {
-  if [[ -n "$volume" && -d "$tmp/mnt" ]]; then diskutil unmount "$volume" || true; fi
+  if [[ -n "$volume" && -n "${mnt:-}" ]]; then diskutil unmount "$volume" || true; fi
   if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
   rm -f "$tmp/overlay" "$tmp/fsck.log"
-  if [[ -d "$tmp/mnt" ]]; then rmdir "$tmp/mnt"; fi
   rmdir "$tmp"
 }
 trap cleanup EXIT
@@ -40,9 +39,9 @@ sudo -n /sbin/fsck_apfs -n -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log"
 grep -q 'appears to be OK' "$tmp/fsck.log"
 if grep -iE '^(error|warning):' "$tmp/fsck.log"; then exit 1; fi
 
-mnt="$tmp/mnt"
-mkdir "$mnt"
-diskutil mount readOnly -mountPoint "$mnt" "$volume"
+diskutil mount readOnly "$volume"
+mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
+[[ "$mnt" == /Volumes/SingleVolume* && -d "$mnt" ]]
 test "$(cat "$mnt/original.txt")" = 'from macOS'
 if [[ $mode == --written ]]; then
   test "$(cat "$mnt/PomonaTest/saved.txt")" = 'test data'

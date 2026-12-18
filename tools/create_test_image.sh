@@ -8,10 +8,9 @@ disk=
 cleanup() {
   if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
   rm -f "$work/fixture.dmg"
-  rmdir "$work/mnt" "$work"
+  rmdir "$work"
 }
 trap cleanup EXIT
-mkdir "$work/mnt"
 
 # No device argument: only initialize the APFS partition in this newly created image.
 # Leave the partition unformatted and not yet marked Apple_APFS. Otherwise
@@ -25,10 +24,12 @@ store=$(diskutil list "$disk" | awk '/Apple_HFS/{print $NF; exit}')
 diskutil apfs createContainer "$store"
 container=$(diskutil info "$store" | awk -F: '/APFS Container:/{gsub(/ /,"",$2); print $2}')
 [[ "$container" =~ ^disk[0-9]+$ ]]
-diskutil apfs addVolume "$container" APFS SingleVolume -passphrase apfs-TEST -mountpoint "$work/mnt"
-volume=$(diskutil info -plist "$work/mnt" | plutil -extract DeviceIdentifier raw -)
+diskutil apfs addVolume "$container" APFS SingleVolume -passphrase apfs-TEST
+volume=$(diskutil list "$container" | awk '/APFS Volume/{print $NF; exit}')
 [[ "$volume" =~ ^${container}s[0-9]+$ ]]
-printf 'from macOS' > "$work/mnt/original.txt"
+mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
+[[ "$mnt" == /Volumes/SingleVolume* && -d "$mnt" ]]
+printf 'from macOS' > "$mnt/original.txt"
 diskutil info -plist "$volume" | plutil -extract VolumeUUID raw - > volume-uuid.txt
 diskutil unmount "$volume"
 hdiutil detach "$disk"
