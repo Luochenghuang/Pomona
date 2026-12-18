@@ -13,7 +13,7 @@ WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
 | pywin32 | PSF | <https://github.com/mhammond/pywin32> |
 | six | MIT | <https://github.com/benjaminp/six> |
 | PyInstaller bootloader | GPL-2.0-or-later with bootloader exception | <https://github.com/pyinstaller/pyinstaller> |
-| Python (with OpenSSL, Tcl/Tk and other bundled libraries) | PSF and others | <https://www.python.org> |
+| Python (with Tcl/Tk and other bundled libraries) | PSF and others | <https://www.python.org> |
 
 License texts are in the `licenses` folder of the release zip. The libraries are used unmodified; you can replace
 them by changing the installed versions and running `build.ps1`.

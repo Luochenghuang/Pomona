@@ -1,6 +1,6 @@
 # Install guide
 
-> **Early version.** The installer, drive letters and remounting after a restart have not been tested yet.
+> **Early version.** Physical drives, remounting after a restart and uninstalling have not been tested yet.
 > The app only reads from Mac drives, but keep a backup of anything important.
 
 ## What you need

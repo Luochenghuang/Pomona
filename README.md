@@ -3,9 +3,9 @@
 Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
 normal Windows drive letters. Mounts are **read-only** and are designed to come back after a restart.
 
-> **Status: early, lightly tested.** Detecting, unlocking and reading APFS has been tested on sample disk
-> images. The installer, the WinFsp drive letter, remounting after a restart, physical drives and native
-> HFS+ volumes have not been tested yet. Keep backups.
+> **Status: early, lightly tested.** Mounting, unlocking and reading APFS have been tested with sample disk
+> images, and the installer has been run on one PC. Physical drives, remounting after a restart, uninstalling and
+> native HFS+ volumes have not been tested yet. Keep backups.
 
 ![Mac Drive Manager window, shown with sample data](docs/images/manager.png)
 
@@ -80,9 +80,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Needs 64-bit Python 3.10+. It downloads WinFsp and creates `dist\MacDriveMount-1.0.0.zip`. If Inno Setup 6
 is installed, it also builds a setup `.exe` from `installer\MacDriveMount.iss` (not tested yet).
 
-## Credits
+## License
 
 © 2026 Luocheng Huang
+
+This program is free software, licensed under the [GNU General Public License, version 3](LICENSE). It comes
+with **no warranty**. If you distribute a modified version, you must share its source code under the same license.
+
+## Credits
 
 WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos: <https://github.com/winfsp/winfsp>
 

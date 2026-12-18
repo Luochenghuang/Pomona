@@ -108,7 +108,7 @@ class ManagerWindow:
         self.status = ttk.Label(self.win, text="", foreground="#555")
         self.status.pack(fill="x", padx=10)
 
-        ttk.Label(self.win, text="© 2026 Luocheng Huang", foreground="#555").pack(
+        ttk.Label(self.win, text="© 2026 Luocheng Huang. Free software under the GNU GPLv3, with no warranty.", foreground="#555").pack(
             side="bottom", fill="x", padx=10, pady=(0, 6))
         # Notice and link required by the WinFsp FLOSS exception.
         notice = ttk.Label(self.win, foreground="#555", cursor="hand2",
