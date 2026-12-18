@@ -6,17 +6,20 @@ set -euo pipefail
 work=$(mktemp -d)
 disk=
 cleanup() {
-  if [[ -n "$disk" ]]; then hdiutil detach "$disk"; fi
+  if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
+  rm -f "$work/fixture.dmg"
   rmdir "$work/mnt" "$work"
 }
 trap cleanup EXIT
 mkdir "$work/mnt"
 
 # No device argument: only initialize the APFS partition in this newly created image.
-hdiutil create -size 256m -layout GPTSPUD -partitionType 7C3457EF-0000-11AA-AA11-00306543ECAC "$work/fixture.dmg"
+# Leave the partition unformatted and not yet marked Apple_APFS. Otherwise
+# createContainer refuses it as already in use by APFS (-69614).
+hdiutil create -size 256m -layout GPTSPUD -partitionType Apple_HFS "$work/fixture.dmg"
 disk=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$work/fixture.dmg" | awk 'NR==1{print $1}')
 [[ "$disk" =~ ^/dev/disk[0-9]+$ ]]
-store=$(diskutil list "$disk" | awk '/Apple_APFS/{print $NF; exit}')
+store=$(diskutil list "$disk" | awk '/Apple_HFS/{print $NF; exit}')
 [[ "$store" =~ ^${disk#/dev/}s[0-9]+$ ]]
 [[ $(diskutil info -plist "$disk" | plutil -extract BusProtocol raw -) == 'Disk Image' ]]
 diskutil apfs createContainer "$store"
