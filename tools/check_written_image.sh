@@ -4,6 +4,7 @@
 set -euo pipefail
 password=apfs-TEST   # public test image from log2timeline/dfvfs
 
+tmp=$(mktemp -d)
 disk=
 mnt=
 cleanup() {
@@ -11,12 +12,16 @@ cleanup() {
     diskutil unmount "$volume" || true
     rmdir "$mnt" || true
   fi
-  if [[ -n "$disk" ]]; then hdiutil detach "$disk"; fi
+  if [[ -n "$disk" ]]; then hdiutil detach "$disk" || return 1; fi
+  rm -f "$tmp/original.shadow" "$tmp/written.shadow"
+  rmdir "$tmp"
 }
 trap cleanup EXIT
 
 attach() {
-  disk=$(hdiutil attach -readonly -nomount -imagekey diskimage-class=CRawDiskImage "$1" | awk 'NR==1{print $1}')
+  # Present a writable device to APFS without allowing changes to either input.
+  # Each attach needs its own fresh shadow: both images have the same UUID.
+  disk=$(hdiutil attach -nomount -shadow "$tmp/$2.shadow" -imagekey diskimage-class=CRawDiskImage "$1" | awk 'NR==1{print $1}')
   [[ "$disk" =~ ^/dev/disk[0-9]+$ ]]
   store=$(diskutil list "$disk" | awk '/Apple_APFS/{print $NF; exit}')
   container=$(diskutil info "$store" | awk -F: '/APFS Container:/{gsub(/ /,"",$2); print $2}')
@@ -38,18 +43,29 @@ attach() {
 check() {
   # Check the unlocked raw volume (and its container), not the backing GPT partition.
   # -n forbids repairs, -F requires decryption and -W fails on warnings.
-  sudo -n /sbin/fsck_apfs -n -F -W "/dev/r$volume"
+  local rc
+  sudo -n /sbin/fsck_apfs -n -F -W "/dev/r$volume" && return 0
+  rc=$?
+  if [[ $rc == 66 ]]; then
+    # EX_NOINPUT means fsck couldn't open the device. Collect geometry and
+    # Disk Utility's verification log, but never hide the original failure.
+    diskutil info "$container" >&2 || true
+    diskutil info "$volume" >&2 || true
+    diskutil verifyVolume "$volume" >&2 || true
+  fi
+  return "$rc"
 }
 
+inputs=$(shasum -a 256 "$1" "$2")
 echo "== Baseline: the original image"
-attach "$1"
+attach "$1" original
 check
 diskutil apfs lockVolume "$volume"
 hdiutil detach "$disk"
 disk=
 
 echo "== The image Pomona Drive wrote to"
-attach "$2"
+attach "$2" written
 check 2>&1 | tee fsck.log
 grep -q "appears to be OK" fsck.log
 if grep -iE "^(error|warning):" fsck.log; then echo "FAILED: fsck_apfs reported problems"; exit 1; fi
@@ -67,4 +83,5 @@ rmdir "$mnt"
 mnt=
 hdiutil detach "$disk"
 disk=
+[[ $(shasum -a 256 "$1" "$2") == "$inputs" ]] || { echo 'An input image changed during verification' >&2; exit 1; }
 echo "Apple's disk checker accepts the image and macOS reads every file correctly."
