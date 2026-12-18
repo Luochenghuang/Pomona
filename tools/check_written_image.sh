@@ -33,21 +33,21 @@ if ! result=$(diskutil apfs unlockVolume "$volume" -passphrase apfs-TEST -nomoun
   diskutil apfs unlockVolume "$volume" -passphrase apfs-TEST -nomount
 fi
 
-# Mount read-only first so the filesystem has the live decryption context.
+# Disk Utility unmounts the unlocked volume for fsck_apfs -n -x and restores
+# the read-only mount. Require the volume itself and its decrypted trees, not
+# just a successful check of the enclosing container or a skipped locked volume.
 diskutil mount readOnly "$volume"
+diskutil verifyVolume "$volume" 2>&1 | tee "$tmp/fsck.log"
+grep -Fq "Checking volume /dev/r$volume" "$tmp/fsck.log"
+grep -Fq 'Checking the fsroot tree' "$tmp/fsck.log"
+grep -Fq 'Checking the extent ref tree' "$tmp/fsck.log"
+grep -Fq 'Verifying allocated space' "$tmp/fsck.log"
+grep -Eq "The volume /dev/r$volume .*appears to be OK" "$tmp/fsck.log"
+grep -Fq 'File system check exit code is 0' "$tmp/fsck.log"
+if grep -iE '(^|[[:space:]])(error|warning):' "$tmp/fsck.log"; then exit 1; fi
 mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
 [[ "$mnt" == /Volumes/SingleVolume* && -d "$mnt" ]]
 test "$(cat "$mnt/original.txt")" = 'from macOS'
-# -l verifies the mounted filesystem, -n forbids repairs, -F requires
-# decryption, and -W fails on warnings. Check before and after Windows.
-sudo -n /sbin/fsck_apfs -n -l -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log" || {
-  rc=$?
-  # Preserve the failure; compare Disk Utility's normal verification for diagnosis.
-  diskutil verifyVolume "$volume" || true
-  exit "$rc"
-}
-grep -q 'appears to be OK' "$tmp/fsck.log"
-if grep -iE '^(error|warning):' "$tmp/fsck.log"; then exit 1; fi
 if [[ $mode == --written ]]; then
   test "$(cat "$mnt/PomonaTest/saved.txt")" = 'test data'
   test ! -e "$mnt/PomonaTest/delete"
