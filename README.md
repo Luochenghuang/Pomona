@@ -102,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 The script downloads WinFsp, builds the APFS writer and creates the release zip in `dist\`.
 See [image tests](tests/image/README.md) to test without a physical drive. GitHub Actions builds
-and tests changes to `main`. A version tag such as `v1.2.0` publishes a pre-release after CI passes.
+and tests changes to `main`. A version tag such as `v1.2.1` publishes a pre-release after CI passes.
 
 ## License and credits
 

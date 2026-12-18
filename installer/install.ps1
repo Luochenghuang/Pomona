@@ -11,7 +11,7 @@ if (-not $admin) {
 try {
     $src = $PSScriptRoot
     $dest = Join-Path $env:ProgramFiles "Pomona Drive"
-    $version = "1.2.0"
+    $version = "1.2.1"
 
     function Test-WinFsp {
         $k = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\WinFsp" -ErrorAction SilentlyContinue

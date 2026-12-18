@@ -2,7 +2,7 @@
 ; Build:  ISCC.exe installer\PomonaDrive.iss   (after running PyInstaller)
 
 #define AppName "Pomona Drive"
-#define AppVersion "1.2.0"
+#define AppVersion "1.2.1"
 #define AppExe "PomonaDrive.exe"
 
 [Setup]
