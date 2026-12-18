@@ -9,7 +9,7 @@
 
 ## Install
 
-1. Download `PomonaDrive-1.1.0.zip` from [Releases](https://github.com/Luochenghuang/pomona-drive/releases).
+1. Download `PomonaDrive-1.1.0.zip` from [Releases](https://github.com/Luochenghuang/Pomona/releases).
 2. Right-click the zip and choose **Extract All**. Don't run anything from inside the zip.
 3. Open the extracted folder and double-click **install.cmd** (type *Windows Command Script*).
 4. Approve the administrator prompt. The app is not code-signed, so if Windows shows
