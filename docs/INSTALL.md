@@ -36,7 +36,8 @@
 
 ## Write to an APFS drive (experimental)
 
-Back up the drive and close all open files. Select the mounted volume, click **Allow writing…**,
+Back up the drive and close all open files. Tick **Write (experimental)** in the password prompt, or select
+a mounted volume and click **Allow writing…**. Either way,
 approve the administrator prompt and confirm the volume. Wait for **Writable** before copying or editing.
 All interactive users can write. Deleted files may be gone permanently. Do not use another driver or
 partitioning program on the same disk. If the check fails, select **Mount** for read-only access.

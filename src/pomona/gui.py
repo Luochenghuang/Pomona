@@ -12,6 +12,7 @@ import queue
 import sys
 import threading
 import tkinter as tk
+import uuid
 from tkinter import messagebox, simpledialog, ttk
 
 from . import __version__
@@ -74,6 +75,33 @@ class AboutDialog(simpledialog.Dialog):
         self.bind("<Escape>", self.cancel)
 
 
+def ask_to_write(parent, key: str) -> None:
+    """Open the administrator prompt and then the warning. Nothing is writable until both are accepted."""
+    try:
+        volume = uuid.UUID(key.removeprefix("apfs:"))
+        exe = os.path.join(os.path.dirname(sys.executable), "pomona.exe")
+        os.startfile(exe, "runas", f"write apfs:{volume} --dialog")
+    except (OSError, ValueError) as e:
+        if getattr(e, "winerror", None) != 1223:  # UAC cancelled
+            messagebox.showerror("Pomona Drive", str(e), parent=parent)
+
+
+def write_when_mounted(root, key: str, tries: int = 30) -> None:
+    """Writing starts from a finished read-only mount, so wait for that and then ask."""
+    try:
+        v = next((v for v in call("status").get("volumes", []) if v["key"] == key), None)
+    except ServiceUnavailable:
+        v = None
+    state = v["state"] if v else None
+    if state == "mounted":
+        ask_to_write(root, key)
+    elif state in ("mounting", "unmounted") and tries > 0:
+        root.after(1000, write_when_mounted, root, key, tries - 1)
+    else:
+        messagebox.showerror("Pomona Drive", (v and v.get("error")) or
+                             "The drive was not mounted, so writing was not turned on.", parent=root)
+
+
 class UnlockDialog(simpledialog.Dialog):
     def __init__(self, parent, vol: dict):
         self.vol = vol
@@ -90,8 +118,14 @@ class UnlockDialog(simpledialog.Dialog):
         self.remember = tk.BooleanVar(value=False)
         ttk.Checkbutton(master, text="Save password (mount automatically at startup without asking)",
                         variable=self.remember).grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        self.write = tk.BooleanVar(value=False)  # for this mount only; never saved
+        if self.vol["fstype"] == "apfs":
+            ttk.Checkbutton(master, text="Write (experimental)", variable=self.write).grid(
+                row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            ttk.Label(master, text="Asks you to confirm. Back up the drive first.", foreground="#555").grid(
+                row=5, column=0, columnspan=2, sticky="w", padx=(20, 0))
         self.err = ttk.Label(master, text="", foreground="#c0392b")
-        self.err.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.err.grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
         return self.pw
 
     def validate(self):
@@ -112,6 +146,10 @@ class UnlockDialog(simpledialog.Dialog):
             self.pw.select_range(0, tk.END)
             return False
         self.result = r
+        if self.write.get():
+            # The dialog is about to close, so wait on the main window instead.
+            root = self.nametowidget(".")
+            root.after(500, write_when_mounted, root, self.vol["key"])
         return True
 
 
@@ -229,17 +267,9 @@ class ManagerWindow:
         en(self.b_forget, bool(v and not writing and v["remembered"]))
 
     def allow_writing(self):
-        import uuid
         v = self.selected()
-        if not v or v["fstype"] != "apfs" or v["state"] != "mounted":
-            return
-        try:
-            key = uuid.UUID(v["key"].removeprefix("apfs:"))
-            exe = os.path.join(os.path.dirname(sys.executable), "pomona.exe")
-            os.startfile(exe, "runas", f"write apfs:{key} --dialog")
-        except (OSError, ValueError) as e:
-            if getattr(e, "winerror", None) != 1223:  # UAC cancelled
-                messagebox.showerror("Pomona Drive", str(e), parent=self.win)
+        if v and v["fstype"] == "apfs" and v["state"] == "mounted":
+            ask_to_write(self.win, v["key"])
 
     def primary_action(self):
         v = self.selected()

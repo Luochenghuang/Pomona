@@ -57,7 +57,9 @@ pomona mount-now D:\disk.img M:             # raw (uncompressed) disk images wor
 
 ## Write to APFS (experimental, source build)
 
-Back up the drive first. Close all open files, select a mounted volume, click **Allow writing…**,
+Back up the drive first. When unlocking an encrypted drive, tick **Write (experimental)** in the password
+prompt; it is off by default and never remembered. For a drive that is already mounted, close all open files,
+select it and click **Allow writing…**. Either way,
 approve the administrator prompt and confirm the disk. Wait for **Writable**. Explorer can then
 create folders, copy, edit, rename and delete files directly on the disk. All signed-in users can
 write and deletions can be permanent. Do not run another driver or disk utility on the same disk.
