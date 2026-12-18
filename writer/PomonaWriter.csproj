@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <HashidoRoot Condition="'$(HashidoRoot)' == ''">$(MSBuildThisFileDirectory)../build/hashido</HashidoRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(HashidoRoot)/src/Apfs.Core/Apfs.Core.csproj" />
+    <ProjectReference Include="$(HashidoRoot)/src/Apfs.Mount/Apfs.Mount.csproj" />
+    <ProjectReference Include="$(HashidoRoot)/src/Apfs.Windows/Apfs.Windows.csproj" />
+  </ItemGroup>
+  <Target Name="IncludeRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <Copy Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+          SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFolder="$(PublishDir)" />
+  </Target>
+</Project>

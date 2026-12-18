@@ -20,9 +20,20 @@ jobs:
         with:
           python-version: "3.10"
           architecture: x64
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test write permissions and worker lifecycle
+        run: python -m unittest discover -s tests -v
+        env:
+          PYTHONPATH: src
       - name: Build the zip
         shell: powershell
         run: .\build.ps1
+      - name: Test APFS writes on a disposable image
+        run: |
+          python -c "import lzma, pathlib; pathlib.Path('build/blank.img').write_bytes(lzma.open('tests/image/blank.img.xz').read())"
+          dotnet run --project tests/image -c Release -- build/blank.img build/roundtrip.img
       - name: Check the packaged program
         shell: powershell
         run: |
@@ -36,7 +47,7 @@ jobs:
             if ($p.HasExited -or $p.MainWindowTitle -like "*exception*") { throw "PomonaDrive.exe $arg crashed" }
             Stop-Process -Id $p.Id
           }
-          foreach ($f in "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses", "install.cmd", "winfsp.msi", "app\PomonaDrive.exe") {
+          foreach ($f in "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses", "install.cmd", "winfsp.msi", "app\PomonaDrive.exe", "app\writer\PomonaWriter.exe", "src\Hashido.zip") {
             if (-not (Test-Path "$pkg\$f")) { throw "Missing from the package: $f" }
           }
           if (Get-ChildItem $pkg -Recurse -Include "libcrypto*", "libssl*") { throw "OpenSSL must not be bundled" }
@@ -68,7 +79,7 @@ jobs:
           test -f "PomonaDrive-${TAG#v}.zip" || { echo "The tag does not match the version in build.ps1"; exit 1; }
           sha256sum "PomonaDrive-${TAG#v}.zip" | tee SHA256SUMS.txt
           cat > notes.md <<'NOTES'
-          Read-only access to APFS drives, including password-protected ones.
+          APFS and HFS+ start read-only. Eligible APFS drives support experimental, opt-in writing.
 
           Download the **PomonaDrive** zip below, choose **Extract All**, then double-click **install.cmd**.
           If Windows offers to format or initialize your Mac drive, click **Cancel**.

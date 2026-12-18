@@ -23,7 +23,8 @@ COPYRIGHT = "© 2026 Luocheng Huang. Free software under the GNU GPLv3, with no 
 HOME_URL = "https://github.com/Luochenghuang/Pomona"
 WINFSP_URL = "https://github.com/winfsp/winfsp"
 STATE_TEXT = {
-    "mounted": "Mounted", "mounting": "Mounting…", "locked": "Locked (password needed)",
+    "mounted": "Read-only", "mounting": "Mounting…", "locked": "Locked (password needed)",
+    "checking": "Checking before writing…", "writable": "Writable", "saving": "Saving, do not unplug…",
     "unmounted": "Not mounted", "error": "Error",
 }
 
@@ -120,7 +121,7 @@ class ManagerWindow:
         self.standalone = standalone
         self.win = root if standalone else tk.Toplevel(root)
         self.win.title("Pomona Drive")
-        self.win.geometry("820x340")
+        self.win.geometry("980x360")
         self.win.protocol("WM_DELETE_WINDOW", self.close)
         self.vols: list[dict] = []
 
@@ -153,8 +154,9 @@ class ManagerWindow:
         self.b_letter = ttk.Button(bar, text="Drive letter…", command=self.change_letter)
         self.b_auto = ttk.Button(bar, text="Toggle auto-mount", command=self.toggle_auto)
         self.b_forget = ttk.Button(bar, text="Forget password", command=lambda: self.simple("forget"))
-        for b in (self.b_unlock, self.b_mount, self.b_unmount, self.b_open, self.b_letter, self.b_auto,
-                  self.b_forget):
+        self.b_write = ttk.Button(bar, text="Allow writing…", command=self.allow_writing)
+        for b in (self.b_unlock, self.b_mount, self.b_unmount, self.b_open, self.b_write, self.b_letter,
+                  self.b_auto, self.b_forget):
             b.pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Refresh", command=lambda: self.refresh("rescan")).pack(side="right")
         self.refresh()
@@ -202,29 +204,48 @@ class ManagerWindow:
             self.tree.selection_set(keep)
         elif self.vols:
             self.tree.selection_set(self.vols[0]["key"])
-        self.status.config(text="No Mac drives connected." if not self.vols else
-                           f"{len(self.vols)} Mac volume(s) found. Drives are read-only.")
         self.update_buttons()
 
     def update_buttons(self):
         v = self.selected()
         st = v["state"] if v else None
+        writing = st in ("checking", "writable", "saving")
+        message = "No Mac drives connected." if not self.vols else f"{len(self.vols)} Mac volume(s) found."
+        if writing:
+            message = "Do not unplug. Close files, click Unmount, and wait for Not mounted."
+        elif v and v.get("error"):
+            message = v["error"]
+        self.status.config(text=message, wraplength=900)
 
         def en(b, on):
             b.state(["!disabled"] if on else ["disabled"])
         en(self.b_unlock, bool(v and v["encrypted"] and st in ("locked", "error", "unmounted")))
-        en(self.b_mount, bool(v and st in ("unmounted", "error") and not (v["encrypted"] and st == "locked")))
-        en(self.b_unmount, st in ("mounted", "mounting"))
-        en(self.b_open, st == "mounted")
-        en(self.b_letter, bool(v))
-        en(self.b_auto, bool(v))
-        en(self.b_forget, bool(v and v["remembered"]))
+        en(self.b_mount, bool(v and st in ("unmounted", "error")))
+        en(self.b_unmount, st in ("mounted", "mounting", "checking", "writable"))
+        en(self.b_open, st in ("mounted", "writable"))
+        en(self.b_write, st == "mounted" and v["fstype"] == "apfs")
+        en(self.b_letter, bool(v and not writing))
+        en(self.b_auto, bool(v and not writing))
+        en(self.b_forget, bool(v and not writing and v["remembered"]))
+
+    def allow_writing(self):
+        import uuid
+        v = self.selected()
+        if not v or v["fstype"] != "apfs" or v["state"] != "mounted":
+            return
+        try:
+            key = uuid.UUID(v["key"].removeprefix("apfs:"))
+            exe = os.path.join(os.path.dirname(sys.executable), "pomona.exe")
+            os.startfile(exe, "runas", f"write apfs:{key} --dialog")
+        except (OSError, ValueError) as e:
+            if getattr(e, "winerror", None) != 1223:  # UAC cancelled
+                messagebox.showerror("Pomona Drive", str(e), parent=self.win)
 
     def primary_action(self):
         v = self.selected()
         if not v:
             return
-        if v["state"] == "mounted":
+        if v["state"] in ("mounted", "writable"):
             self.open_drive()
         elif v["state"] == "locked":
             self.unlock()
@@ -244,7 +265,12 @@ class ManagerWindow:
         self.refresh(result=r)
 
     def simple(self, cmd: str):
-        self._do(cmd)
+        if target := self.selected():
+            if target["state"] == "writable" and cmd == "unmount" and not messagebox.askokcancel(
+                    "Unmount writable drive", f"Close all files and finish copying to {target['letter']}: first.\n"
+                    "Unmount now and save changes?", parent=self.win, default="cancel"):
+                return
+            self._do(cmd)
 
     def unlock(self):
         v = self.selected()

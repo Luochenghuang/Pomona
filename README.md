@@ -5,7 +5,8 @@
 **Open Mac drives on Windows.**
 
 Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
-normal Windows drive letters. Mounts are **read-only** and are designed to come back after a restart.
+normal Windows drive letters. Mounts always start **read-only**. The source build also offers
+**experimental APFS writing** for one session at a time.
 
 > **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
 
@@ -54,6 +55,18 @@ pomona mount-now \\.\PhysicalDrive2 M:      # one-off foreground mount, no servi
 pomona mount-now D:\disk.img M:             # raw (uncompressed) disk images work too
 ```
 
+## Write to APFS (experimental, source build)
+
+Back up the drive first. Close all open files, select a mounted volume, click **Allow writing…**,
+approve the administrator prompt and confirm the disk. Wait for **Writable**. Explorer can then
+create folders, copy, edit, rename and delete files directly on the disk. All signed-in users can
+write and deletions can be permanent. Do not run another driver or disk utility on the same disk.
+
+From an administrator terminal use `pomona write apfs:<full-uuid-from-pomona-list>` and confirm.
+`pomona list` shows `checking`, then `writable` or an error. If validation fails, use **Mount**
+to return to read-only access. Close files, choose **Unmount** and **wait for Not mounted**
+before unplugging. Write permission never persists across mounts, even with a saved password.
+
 ## How it works
 
 | Piece | What it does |
@@ -69,7 +82,11 @@ Logs: `%ProgramData%\PomonaDrive\logs\` (service.log plus one worker log per vol
 
 ## Limits
 
-* **Read-only.** Writing to APFS from Windows is not supported (and is how drives get corrupted).
+* Writing requires one APFS volume per container on a GPT-partitioned USB drive or a configured raw
+  test image. The service runs `writer/PomonaWriter` with [Hashido](https://github.com/ErsinZorba/Hashido)'s
+  APFS checks, copy-on-write transactions and WinFsp mount. It refuses unsupported layouts, including
+  snapshots, system volumes, and volumes whose encryption was changed after formatting. Use APFS
+  (Encrypted) from initial format for password-protected writes. HFS+ and `mount-now` remain read-only.
 * Encrypted APFS with a **password** works. Volumes locked to a Mac's **T2/Apple Silicon** chip
   (internal Mac SSDs) can't be decrypted off that Mac; external drives encrypted from Finder can.
 * Legacy **CoreStorage** FileVault (macOS 10.7–10.12 HFS+ encryption) isn't supported.
@@ -82,7 +99,9 @@ Logs: `%ProgramData%\PomonaDrive\logs\` (service.log plus one worker log per vol
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Needs 64-bit Python 3.10. It downloads WinFsp and creates `dist\PomonaDrive-1.1.1.zip`.
+Needs 64-bit Python 3.10, Git and the .NET 10 SDK. It downloads WinFsp, builds the pinned APFS
+writer as a self-contained Windows x64 executable and creates `dist\PomonaDrive-1.1.1.zip`.
+See [image tests](tests/image/README.md) for testing without a physical drive.
 
 GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.1.1` publishes it under
 [Releases](https://github.com/Luochenghuang/Pomona/releases).

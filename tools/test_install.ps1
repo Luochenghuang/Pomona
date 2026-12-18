@@ -87,6 +87,45 @@ Start-Sleep 3
 $d = Wait-Mounted $exe
 Assert (Test-Path "$d\hardlink") "volume came back on $d without asking for the password"
 
+# Exercise the packaged writer through the installed service on a disposable image, not a physical disk.
+$sample = "$work\single.dmg"
+Get-Checked "https://raw.githubusercontent.com/log2timeline/dfvfs/4699b0cb7b5804e4176530b88b66af2e12b5f07f/test_data/apfs_encrypted.dmg" $sample "33fe6f183aeb1a95fec68efdab17d59aedbad3d8ef1a117d411117376d9d8485"
+$key = "apfs:b6a7a545-e45a-43cf-95e9-850969086d38"
+function Wait-Sample($State) {
+    foreach ($i in 1..30) {
+        $line = & $exe list | Where-Object { $_ -match "^(.{2})\s+$State\s+SingleVolume\s" } | Select-Object -First 1
+        if ($line) { return $line.Substring(0, 2) }
+        Start-Sleep 2
+    }
+    & $exe list | Out-Host
+    throw "Timed out waiting for SingleVolume: $State"
+}
+Stop-Service PomonaDrive
+$cfg = "$env:ProgramData\PomonaDrive\config.json"
+$data = Get-Content -Raw $cfg | ConvertFrom-Json
+$data.images = @($img, $sample)
+[IO.File]::WriteAllText($cfg, ($data | ConvertTo-Json -Depth 8))
+Start-Service PomonaDrive
+Wait-Sample locked | Out-Host
+& $exe unlock $key --password apfs-TEST | Out-Host
+Wait-Sample mounted | Out-Host
+"WRITE" | & $exe write $key | Out-Host
+Assert ($LASTEXITCODE -eq 0) "administrator can request writing"
+$drive = Wait-Sample writable
+$folder = "$drive\PomonaTest"
+[IO.Directory]::CreateDirectory($folder) | Out-Null
+[IO.File]::WriteAllText("$folder\partial", "test data")
+[IO.File]::Move("$folder\partial", "$folder\saved.txt")
+[IO.File]::WriteAllText("$folder\delete", "temporary")
+[IO.File]::Delete("$folder\delete")
+& $exe unmount $key | Out-Host
+Wait-Sample unmounted | Out-Host
+& $exe mount $key | Out-Host
+$drive = Wait-Sample mounted
+Assert ([IO.File]::ReadAllText("$drive\PomonaTest\saved.txt") -eq "test data") "encrypted write survived read-only remount"
+Assert (-not (Test-Path "$drive\PomonaTest\delete")) "deletion persisted"
+Assert (Test-Path "$drive\passwords.txt") "original file still present"
+
 Write-Host "== Uninstall"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Pomona Drive\uninstall.ps1" | Out-Host
 Start-Sleep 8

@@ -4,3 +4,7 @@ dist/
 installer/redist/
 __pycache__/
 *.pyc
+writer/bin/
+writer/obj/
+tests/image/bin/
+tests/image/obj/

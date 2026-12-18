@@ -24,6 +24,7 @@ import time
 from . import config as cfgmod
 from .config import Config, LOG_DIR, PIPE_NAME
 from .volumes import VolumeInfo, check_password, scan_all
+from .writer import Writer, admin_client, writer_path
 
 log = logging.getLogger("pomona.service")
 
@@ -55,7 +56,7 @@ class Manager:
         self.cfg = Config()
         self.lock = threading.RLock()
         self.volumes: dict[str, VolumeInfo] = {}
-        self.mounts: dict[str, Mount] = {}
+        self.mounts: dict[str, Mount | Writer] = {}
         self.session_pw: dict[str, str] = {}
         self.wanted: dict[str, bool] = {}      # explicit mount/unmount this session
         self.errors: dict[str, str] = {}
@@ -79,6 +80,10 @@ class Manager:
         with self.lock:
             for key in list(self.mounts):
                 self._unmount(key)
+            for key, writer in self.mounts.items():
+                writer.proc.wait()
+                if error := writer.finish():
+                    log.error("closing %s: %s", key, error)
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -113,6 +118,13 @@ class Manager:
                 if rc is None:
                     continue
                 del self.mounts[key]
+                if isinstance(m, Writer):
+                    if error := m.finish():
+                        log.error("APFS writer for %s: %s", key, error)
+                        if key in self.volumes:
+                            self.errors[key] = error
+                            self.wanted[key] = False
+                    continue  # never restart a writer, even after a clean exit
                 if rc == 2:
                     self.errors[key] = "Wrong password"
                     self.session_pw.pop(key, None)
@@ -126,8 +138,9 @@ class Manager:
                                         f"Mount failed (exit code {rc}); see log")
                     log.warning("worker for %s exited with %s", key, rc)
             # unmount what is gone or no longer wanted
-            for key in list(self.mounts):
-                if key not in self.volumes or not self._want(key):
+            for key, m in list(self.mounts.items()):
+                info = self.volumes.get(key)
+                if info is None or not self._want(key) or (isinstance(m, Writer) and info.device != m.device):
                     self._unmount(key)
             # mount what is wanted
             for key, info in self.volumes.items():
@@ -177,10 +190,37 @@ class Manager:
             self.cfg.save()
         log.info("mounting %s (%s) on %s:", info.name, info.key, letter)
 
+    def _enable_write(self, info: VolumeInfo) -> dict:
+        key = info.key
+        current = self.mounts.get(key)
+        if info.fstype != "apfs" or not isinstance(current, Mount) or current.proc.poll() is not None:
+            return {"ok": False, "error": "Mount and unlock an APFS volume read-only first."}
+        if not writer_path().is_file():
+            return {"ok": False, "error": "PomonaWriter.exe is missing. Reinstall Pomona Drive."}
+        password = self.password_for(key) if info.locked else None
+        if info.locked and not password:
+            return {"ok": False, "error": "Unlock the drive again first."}
+        self._unmount(key)
+        try:
+            with open(os.path.join(LOG_DIR, "writer.log"), "ab") as logf:
+                self.mounts[key] = Writer(info, current.letter, password, logf)
+        except (OSError, ValueError) as e:
+            self.errors[key] = str(e)
+            self.wanted[key] = False
+            return {"ok": False, "error": str(e)}
+        self.wanted[key] = True
+        self.errors.pop(key, None)
+        return {"ok": True, "volumes": self.status()}
+
     def _unmount(self, key: str) -> None:
-        m = self.mounts.pop(key, None)
+        m = self.mounts.get(key)
         if not m:
             return
+        if isinstance(m, Writer):
+            if not m.stopping:
+                m.stop()  # keep the letter reserved until the final flush completes
+            return
+        del self.mounts[key]
         log.info("unmounting %s from %s:", key, m.letter)
         m.proc.terminate()  # WinFsp removes the drive when its process exits
         try:
@@ -194,7 +234,9 @@ class Manager:
         with self.lock:
             for key, info in sorted(self.volumes.items(), key=lambda kv: (kv[1].device, kv[1].name)):
                 m = self.mounts.get(key)
-                if m:
+                if isinstance(m, Writer):
+                    state = "saving" if m.stopping else "writable" if m.ready else "checking"
+                elif m:
                     state = "mounted" if os.path.exists(f"{m.letter}:\\") else "mounting"
                 elif key in self.errors:
                     state = "error"
@@ -212,7 +254,7 @@ class Manager:
                 })
         return out
 
-    def handle(self, req: dict) -> dict:
+    def handle(self, req: dict, pipe=None) -> dict:
         cmd = req.get("cmd")
         key = req.get("key")
         if cmd == "status":
@@ -221,8 +263,16 @@ class Manager:
             self.scan()
             self.reconcile()
             return {"ok": True, "volumes": self.status()}
+        if cmd == "write" and (pipe is None or not admin_client(pipe)):
+            return {"ok": False, "error": "Run as administrator to enable writing."}
         with self.lock:
             info = self.volumes.get(key)
+            if self.stop_event.is_set():
+                return {"ok": False, "error": "Service is stopping."}
+            if info is not None and cmd == "write":
+                return self._enable_write(info)
+            if isinstance(self.mounts.get(key), Writer) and cmd != "unmount":
+                return {"ok": False, "error": "Unmount the writable drive first."}
         if info is None:
             return {"ok": False, "error": "Volume not found (is the drive connected?)"}
         if cmd == "unlock":
@@ -301,7 +351,7 @@ class Manager:
                 if hr == 0:
                     break  # hr == 234 (ERROR_MORE_DATA) means keep reading
             try:
-                resp = self.handle(json.loads(data.decode("utf-8")))
+                resp = self.handle(json.loads(data.decode("utf-8")), pipe=h)
             except Exception as e:  # noqa: BLE001
                 log.exception("pipe request failed")
                 resp = {"ok": False, "error": str(e)}

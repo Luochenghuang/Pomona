@@ -20,6 +20,23 @@ if ((Get-FileHash installer\redist\winfsp.msi -Algorithm SHA256).Hash -ne "36ce0
 .\.venv\Scripts\pyinstaller --noconfirm --clean pomona.spec
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 
+# Build only Hashido's libraries, never its service, updater or tray app.
+$rev = "09f9a6cdc9f371a8bdfef072b3a63657929e8c55"
+$dep = "build\hashido"
+if (-not (Test-Path "$dep\.git")) {
+    git init -q $dep
+    if ($LASTEXITCODE) { throw "Git is needed to fetch the APFS writer" }
+    git -C $dep fetch --depth=1 https://github.com/ErsinZorba/Hashido.git $rev
+    if ($LASTEXITCODE) { throw "Could not fetch the APFS writer" }
+    git -C $dep checkout -q --detach $rev
+    if ($LASTEXITCODE) { throw "Could not check out the APFS writer" }
+}
+if ((git -C $dep rev-parse HEAD) -ne $rev -or (git -C $dep status --porcelain)) {
+    throw "Unexpected APFS source. Remove build\hashido and rebuild."
+}
+dotnet publish writer\PomonaWriter.csproj -c Release -r win-x64 --self-contained true -o dist\PomonaDrive\writer
+if ($LASTEXITCODE) { throw "Building PomonaWriter failed (requires .NET 10 SDK)" }
+
 $pkg = "dist\PomonaDrive-1.1.1"
 foreach ($old in $pkg, "$pkg.zip") { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 New-Item -ItemType Directory $pkg | Out-Null
@@ -31,6 +48,11 @@ Copy-Item src\pomona\logo.png "$pkg\src\pomona"  # shown in the README
 if (Test-Path LICENSE) { Copy-Item LICENSE $pkg }
 .\.venv\Scripts\python tools\collect_licenses.py "$pkg\licenses"
 if ($LASTEXITCODE) { throw "Collecting licenses failed" }
+Copy-Item "$dep\LICENSE" "$pkg\licenses\Hashido-LICENSE.txt"
+Copy-Item "$dep\THIRD_PARTY_NOTICES.md" "$pkg\licenses\Hashido-notices.md"
+git -C $dep archive --format=zip --output="$PSScriptRoot\$pkg\src\Hashido.zip" $rev
+if ($LASTEXITCODE) { throw "Packaging APFS sources failed" }
+Copy-Item writer\*.cs, writer\*.csproj "$pkg\src"
 Compress-Archive "$pkg\*" "$pkg.zip"
 Write-Host "Created $pkg.zip"
 

@@ -99,6 +99,41 @@ def cmd_mount_now(args) -> int:
     return 0
 
 
+def cmd_write(args) -> int:
+    from .ipc import ServiceUnavailable, call
+
+    def dialog(text, flags):
+        import ctypes
+        return ctypes.windll.user32.MessageBoxW(None, text, "Pomona Drive", flags)
+
+    try:
+        # No partial matches or drive letters: they can silently identify the wrong disk.
+        key = args.volume.lower()
+        v = next((v for v in call("status")["volumes"] if v["key"] == key), None)
+        if not v or v["fstype"] != "apfs" or v["state"] != "mounted":
+            raise ValueError("Use the full key of a mounted read-only APFS volume from 'pomona list'.")
+        warning = (f"Enable experimental writing on {v['letter']}: {v['name']}?\n{v['disk']}\n{key}\n\n"
+                   "This changes the disk and can cause data loss. Back up first and close open files. "
+                   "All signed-in users can change or permanently delete files. Do not use another disk driver. "
+                   "Unmount and wait for saving to finish before unplugging.")
+        if args.dialog:
+            confirmed = dialog(warning, 0x134) == 6  # Yes/No, warning icon, default No
+        else:
+            confirmed = input(warning + "\nType WRITE to continue: ") == "WRITE"
+        if not confirmed:
+            return 1
+        result = call("write", key=key)
+        if not result.get("ok"):
+            raise ValueError(result.get("error", "Cannot enable writing."))
+        print("Checking the volume. Wait for 'writable' in Pomona Drive or 'pomona list' before editing.")
+        return 0
+    except (ServiceUnavailable, ValueError) as e:
+        if args.dialog:
+            dialog(str(e), 0x10)
+            return 1
+        sys.exit(str(e))
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pomona", description="Mount macOS (APFS/HFS+) drives on Windows.")
     sub = p.add_subparsers(dest="cmd", metavar="command")
@@ -107,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("volume", help="name, key or drive letter")
     s.add_argument("--remember", action="store_true", help="save the password so it mounts at every startup")
     s.add_argument("--password", help="password (prompted if omitted)")
+    s = sub.add_parser("write", help="remount one APFS drive writable until unmounted (experimental, admin)")
+    s.add_argument("volume", help="full volume key from 'pomona list'")
+    s.add_argument("--dialog", action="store_true", help=argparse.SUPPRESS)
     for name in ("mount", "unmount", "forget-password"):
         sub.add_parser(name).add_argument("volume")
     s = sub.add_parser("set", help="change a volume's drive letter / auto-mount")
@@ -129,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "worker":
         return cmd_worker()
+    if args.cmd == "write":
+        return cmd_write(args)
     if args.cmd == "mount-now":
         return cmd_mount_now(args)
     if args.cmd == "scan":

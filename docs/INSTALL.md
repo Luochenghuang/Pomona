@@ -34,9 +34,22 @@
    ![Password prompt, sample data](images/unlock.png)
 4. The drive appears in File Explorer, usually as **M:**.
 
+## Write to an APFS drive (experimental)
+
+Back up the drive and close all open files. Select the mounted volume, click **Allow writing…**,
+approve the administrator prompt and confirm the volume. Wait for **Writable** before copying or editing.
+All interactive users can write. Deleted files may be gone permanently. Do not use another driver or
+partitioning program on the same disk. If the check fails, select **Mount** for read-only access.
+
+This is for single-volume APFS containers on USB drives with GPT partitions, including supported
+password-encrypted volumes. A saved password never enables writing. HFS+, snapshots, system volumes,
+and drives whose encryption was changed after setup are not supported for writing.
+
 ## Disconnect a drive
 
 Close any files you have open from it, open **Pomona Drive**, select the drive and click **Unmount**.
+Wait for **Not mounted** before unplugging, restarting Windows or upgrading. **Saving** means the writer is
+still closing. If you see an error, changes may not have been saved. The next mount is read-only.
 
 An unsaved password is remembered until you unplug the drive or restart the PC.
 
