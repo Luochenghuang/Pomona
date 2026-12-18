@@ -37,8 +37,17 @@ class CheckboxTests(unittest.TestCase):
         class Dialog(gui.UnlockDialog):
             def wait_window(self, window=None):
                 seen["default"] = self.write.get()
-                seen["texts"] = [w.cget("text") for w in self.pw.master.winfo_children()
-                                 if w.winfo_class() == "TCheckbutton"]
+                master = self.pw.master
+                seen["texts"] = []
+                for row in sorted(master.winfo_children(), key=lambda w: int(w.grid_info()["row"])):
+                    if row.winfo_class() == "TFrame":
+                        write, badge = row.winfo_children()
+                        seen["texts"].append(write.cget("text"))
+                        seen["badge"] = (badge.cget("text"), str(badge.cget("foreground")))
+                        badge.event_generate("<Button-1>")
+                        seen["clicked"] = self.write.get()
+                    elif row.winfo_class() == "TCheckbutton":
+                        seen["texts"].append(row.cget("text"))
                 self.pw.insert(0, "secret")
                 self.write.set(tick)
                 self.ok()
@@ -57,7 +66,9 @@ class CheckboxTests(unittest.TestCase):
     def test_off_by_default_and_never_asks(self):
         seen = self.unlock(False, [])
         self.assertIs(seen["default"], False)
-        self.assertIn("Write (experimental)", seen["texts"])
+        self.assertEqual(seen["texts"], ["Write access", "Save password (mount automatically at startup)"])
+        self.assertEqual(seen["badge"], ("(experimental)", "#A86100"))
+        self.assertTrue(seen["clicked"])
         self.start.assert_not_called()
 
     def test_ticked_waits_for_the_mount_then_asks_once(self):
@@ -75,7 +86,8 @@ class CheckboxTests(unittest.TestCase):
         self.error.assert_called_once()
 
     def test_not_offered_for_hfs(self):
-        self.assertNotIn("Write (experimental)", self.unlock(False, [], fstype="hfs")["texts"])
+        self.assertEqual(self.unlock(False, [], fstype="hfs")["texts"],
+                         ["Save password (mount automatically at startup)"])
 
 
 if __name__ == "__main__":

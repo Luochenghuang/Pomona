@@ -28,21 +28,19 @@
 
 1. Plug in the Mac drive.
 2. **If Windows offers to format or initialize it, click Cancel.** Formatting erases the drive.
-3. If the drive is encrypted, enter its password. **Save password** is off by default; tick it to have the
-   drive mount without asking after a restart.
+3. If the drive is encrypted, enter your password. Select **Save password (mount automatically at startup)**
+   to unlock it automatically when Windows starts or you reconnect the drive. This does not save write access.
 
    ![Password prompt, sample data](images/unlock.png)
 4. The drive appears in File Explorer, usually as **M:**.
 
 ## Write to an APFS drive (experimental)
 
-Back up the drive and close all open files. Tick **Write (experimental)** in the password prompt, or select
-a mounted volume and click **Allow writing…**. Either way,
-approve the administrator prompt and confirm the volume. Wait for **Writable** before copying or editing.
+Back up the drive and close all open files. Tick **Write access (experimental)** in the password prompt, or select
+a mounted volume and click **Allow writing…**. Approve the Windows administrator prompt if shown.
+Wait for **Writable** before copying or editing.
 All interactive users can write. Deleted files may be gone permanently. Do not use another driver or
 partitioning program on the same disk. If the check fails, select **Mount** for read-only access.
-
-![Confirmation before writing is allowed, sample data](images/write.png)
 
 This is for single-volume APFS containers on USB drives with GPT partitions, including supported
 password-encrypted volumes. A saved password never enables writing. HFS+, snapshots, system volumes,

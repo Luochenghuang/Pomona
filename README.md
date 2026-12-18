@@ -1,130 +1,117 @@
-<p align="center"><img src="src/pomona/logo.png" width="180" alt="Pomona Drive logo: a red pomegranate with the letter P, sitting on a drive"></p>
+<p align="center"><img src="src/pomona/logo.png" width="180" alt="Pomona Drive logo"></p>
 
 # Pomona Drive
 
-**Open Mac drives on Windows.**
+**Open Mac drives in Windows File Explorer.** Pomona Drive mounts APFS and HFS+ drives as
+Windows drive letters, including password-protected APFS volumes. Drives open read-only by
+default. You can turn on experimental write access for supported APFS drives.
 
-Mount macOS drives (**APFS** and **HFS+**, including **password-protected / encrypted APFS**) as
-normal Windows drive letters. Mounts always start **read-only**. You can also allow
-**experimental writing to APFS drives**, one session at a time.
-
-> **Use this software at your own risk.** It comes with no warranty. Keep backups of anything important.
-
-![Pomona Drive window, shown with sample data](docs/images/manager.png)
-
-*Screenshots show the real app with made-up sample drives.*
+![Pomona Drive showing sample drives](docs/images/manager.png)
 
 ## Install
 
-**Step-by-step: [install guide](docs/INSTALL.md).** In short:
+Download the Pomona Drive zip from [Releases](https://github.com/Luochenghuang/Pomona/releases),
+choose **Extract All**, then double-click **install.cmd** and approve the Windows administrator
+prompt. See the [install guide](docs/INSTALL.md) for details.
 
-Extract `PomonaDrive-1.2.0.zip` (from [Releases](https://github.com/Luochenghuang/Pomona/releases)), double-click
-**install.cmd** and approve the admin prompt. It:
+**Upgrading Pomona Drive?** Unmount your drives, then run the new installer. Your settings and
+saved passwords carry over. You don’t need to uninstall the previous version.
 
-1. installs [WinFsp](https://winfsp.dev) (the user-mode file system driver) if it isn't already installed,
-2. installs and starts the **Pomona Drive** Windows service (auto-start, restarts on failure),
-3. adds **Pomona Drive** to the Start menu and to every user's logon (tray icon).
+**Uninstall:** Go to **Settings > Apps > Installed apps** and remove **Pomona Drive**.
+WinFsp (dependency) is listed separately. You can also uninstall it if no other app uses it.
 
-Uninstall from Settings > Apps > Installed apps. WinFsp is listed there separately.
+## Connect a drive
 
-Upgrading from **Mac Drive Mount** 1.0.0 (the old name)? Just install: it is replaced, and your settings and saved
-passwords are kept.
+Plug in your Mac drive. If Windows asks to **format or initialize** it, choose **Cancel** to
+protect your files. The drive should appear in File Explorer within a few seconds.
 
-## Use
+For an encrypted drive, enter your password. Both options are off by default:
 
-> If Windows offers to **format or initialize** the Mac drive, click **Cancel**: formatting erases it.
+* **Write access (experimental)** lets you edit files for this mount only.
+* **Save password (mount automatically at startup)** lets Pomona Drive unlock the drive when
+  Windows starts or you reconnect it. Saving a password never turns on write access.
 
-* **Unencrypted drives**: plug in and they appear in Explorer within a few seconds (M:, N:, …).
-* **Encrypted drives**: when you plug one in, the tray app asks for the password. Tick the
-  *Save password* box (off by default) to have it mount by itself at every boot and every time you plug it in;
-  otherwise you are asked again after each restart or replug.
+![Password prompt, shown with sample data](docs/images/unlock.png)
 
-  ![Password prompt, shown with sample data](docs/images/unlock.png)
+Open **Pomona Drive** from the Start menu or tray icon to manage drive letters, change auto-mount
+settings, forget a password, or unmount a drive.
 
-* **Pomona Drive** (Start menu or tray icon) lists every Mac volume and lets you unlock,
-  mount or unmount it, pick a fixed drive letter, turn auto-mount off, or forget a saved password.
+## Write to an APFS drive
 
-Command line (`C:\Program Files\Pomona Drive\pomona.exe`):
+Back up important files first. Select **Write access (experimental)** when unlocking the drive,
+or close open files, select the drive in Pomona Drive and click **Allow writing…**. Approve the
+Windows administrator prompt if shown. Wait for **Writable** before editing files in Explorer.
+
+All signed-in users can change files while the drive is writable. Deletions may be permanent.
+Don’t use another disk driver or partitioning tool on the same drive. If the initial check fails,
+choose **Mount** to reopen the drive read-only.
+
+**Before unplugging**, close your files, click **Unmount** and wait for **Not mounted**.
+If you see **Saving**, leave the drive connected until Pomona Drive finishes.
+
+## Compatibility
+
+* **Windows:** 64-bit (x64) Windows 10 or 11. Installation and write access require administrator approval.
+* **APFS:** Write access requires a single volume per container on a GPT-partitioned USB drive or
+  a configured raw test image. Snapshots, system volumes and volumes whose encryption changed
+  after formatting are read-only. For encrypted writes, the volume must have been formatted as
+  **APFS (Encrypted)** from the start.
+* **HFS+:** Read-only. Legacy CoreStorage FileVault encryption isn’t supported.
+* **Encryption:** Password-protected external APFS drives are supported. Internal SSDs tied to
+  a Mac’s T2 or Apple silicon chip can’t be unlocked on another computer. Administrators and
+  programs running as SYSTEM on this PC can decrypt saved passwords.
+* **Disk images:** Raw `.img` and uncompressed read/write `.dmg` images are supported. Compressed
+  `.dmg` images aren’t supported.
+
+## Command line
+
+Run `C:\Program Files\Pomona Drive\pomona.exe` from a terminal. For `write`, use an administrator
+terminal, copy the full `apfs:` key from `pomona list`, and type `WRITE` when prompted.
 
 ```
 pomona list
 pomona unlock "Macintosh HD" --remember
 pomona set "Backup" --letter X --automount on
+pomona write apfs:<volume-uuid>
 pomona unmount X
-pomona mount-now \\.\PhysicalDrive2 M:      # one-off foreground mount, no service (admin)
-pomona mount-now D:\disk.img M:             # raw (uncompressed) disk images work too
+pomona mount-now \\.\PhysicalDrive2 M:
+pomona mount-now D:\disk.img M:
 ```
 
-## Write to APFS (experimental)
-
-Back up the drive first. When unlocking an encrypted drive, tick **Write (experimental)** in the password
-prompt; it is off by default and never remembered. For a drive that is already mounted, close all open files,
-select it and click **Allow writing…**. Either way,
-approve the administrator prompt and confirm the disk. Wait for **Writable**. Explorer can then
-create folders, copy, edit, rename and delete files directly on the disk. All signed-in users can
-write and deletions can be permanent. Do not run another driver or disk utility on the same disk.
-
-![Confirmation before writing is allowed, shown with sample data](docs/images/write.png)
-
-From an administrator terminal use `pomona write apfs:<full-uuid-from-pomona-list>` and confirm.
-`pomona list` shows `checking`, then `writable` or an error. If validation fails, use **Mount**
-to return to read-only access. Close files, choose **Unmount** and **wait for Not mounted**
-before unplugging. Write permission never persists across mounts, even with a saved password.
+`mount-now` runs in the foreground without the service and is always read-only. Physical drives
+require administrator privileges. Logs are in `%ProgramData%\PomonaDrive\logs\`.
 
 ## How it works
 
-| Piece | What it does |
-|---|---|
-| `rawdisk.py` | Sector-aligned, cached, read-only reads from `\\.\PhysicalDriveN` |
-| `volumes.py` | Parses GPT/MBR, finds APFS containers & HFS+ volumes, unlocks encrypted APFS ([libfsapfs](https://github.com/libyal/libfsapfs) / [libfshfs](https://github.com/libyal/libfshfs)) |
-| `fusefs.py` | Read-only FUSE file system served by WinFsp (via [mfusepy](https://github.com/mxmlnkn/mfusepy)) |
-| `service.py` | LocalSystem service: scans disks every 5 s, starts one mount worker per volume, global drive letters, named-pipe API |
-| `config.py` | `%ProgramData%\PomonaDrive\config.json` (SYSTEM/Admins only); saved passwords encrypted with DPAPI under LocalSystem |
-| `gui.py` | Tray icon + manager window (no admin needed; talks to the service over `\\.\pipe\PomonaDrive`) |
+The Windows service scans for drives every five seconds and starts a worker for each mounted
+volume. The tray app and CLI talk to the service over `\\.\pipe\PomonaDrive`. Settings are in
+`%ProgramData%\PomonaDrive\config.json`. Windows DPAPI protects saved passwords under LocalSystem.
 
-Logs: `%ProgramData%\PomonaDrive\logs\` (service.log plus one worker log per volume).
-
-## Limits
-
-* Writing requires one APFS volume per container on a GPT-partitioned USB drive or a configured raw
-  test image. The service runs `writer/PomonaWriter` with [Hashido](https://github.com/ErsinZorba/Hashido)'s
-  APFS checks, copy-on-write transactions and WinFsp mount. It refuses unsupported layouts, including
-  snapshots, system volumes, and volumes whose encryption was changed after formatting. Use APFS
-  (Encrypted) from initial format for password-protected writes. HFS+ and `mount-now` remain read-only.
-* Encrypted APFS with a **password** works. Volumes locked to a Mac's **T2/Apple Silicon** chip
-  (internal Mac SSDs) can't be decrypted off that Mac; external drives encrypted from Finder can.
-* Legacy **CoreStorage** FileVault (macOS 10.7–10.12 HFS+ encryption) isn't supported.
-* Compressed `.dmg` files aren't supported; raw images (`.img`, or `.dmg` created as "read/write") are.
-* Saved passwords can be decrypted by anything running as SYSTEM/Administrator on this PC.
+The read-only worker uses [libfsapfs](https://github.com/libyal/libfsapfs) and
+[libfshfs](https://github.com/libyal/libfshfs) with [mfusepy](https://github.com/mxmlnkn/mfusepy)
+and WinFsp. The separate APFS writer uses [Hashido](https://github.com/ErsinZorba/Hashido) for
+filesystem checks, copy-on-write transactions and its WinFsp mount.
 
 ## Build
+
+On Windows, install 64-bit Python 3.10, Git and the .NET 10 SDK, then run:
 
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Needs 64-bit Python 3.10, Git and the .NET 10 SDK. It downloads WinFsp, builds the pinned APFS
-writer as a self-contained Windows x64 executable and creates `dist\PomonaDrive-1.2.0.zip`.
-See [image tests](tests/image/README.md) for testing without a physical drive.
+The script downloads WinFsp, builds the APFS writer and creates the release zip in `dist\`.
+See [image tests](tests/image/README.md) to test without a physical drive. GitHub Actions builds
+and tests changes to `main`. A version tag such as `v1.2.0` publishes a pre-release after CI passes.
 
-GitHub Actions builds the same zip on every push; pushing a version tag such as `v1.2.0` publishes it under
-[Releases](https://github.com/Luochenghuang/Pomona/releases).
+## License and credits
 
-## Name
-
-Pomona is the Roman goddess of fruit trees.
-
-## License
-
-© 2026 Luocheng Huang
-
-This program is free software, licensed under the [GNU General Public License, version 3](LICENSE). It comes
-with **no warranty**. If you distribute a modified version, you must share its source code under the same license.
-
-## Credits
+© 2026 Luocheng Huang. Pomona Drive is free software under the [GNU General Public License, version 3](LICENSE).
+It comes with **no warranty**. Keep backups of important files.
 
 WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos: <https://github.com/winfsp/winfsp>
 
-Other components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Other components and licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Not affiliated with or endorsed by Apple Inc. Mac and macOS are trademarks of Apple Inc.
+Pomona Drive is named after the Roman goddess of fruit trees. It is not affiliated with or endorsed
+by Apple Inc. Mac and macOS are trademarks of Apple Inc.

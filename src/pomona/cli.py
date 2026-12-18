@@ -112,18 +112,12 @@ def cmd_write(args) -> int:
         v = next((v for v in call("status")["volumes"] if v["key"] == key), None)
         if not v or v["fstype"] != "apfs" or v["state"] != "mounted":
             raise ValueError("Use the full key of a mounted read-only APFS volume from 'pomona list'.")
-        warning = (f"Enable experimental writing on {v['letter']}: {v['name']}?\n{v['disk']}\n{key}\n\n"
-                   "This changes the disk and can cause data loss. Back up first and close open files. "
-                   "All signed-in users can change or permanently delete files. Do not use another disk driver. "
-                   "Unmount and wait for saving to finish before unplugging.")
-        if args.dialog:
-            confirmed = dialog(warning, 0x134) == 6  # Yes/No, warning icon, default No
-        else:
-            confirmed = input(warning + "\nType WRITE to continue: ") == "WRITE"
-        if not confirmed:
-            if not args.dialog:
+        # The GUI has already collected the choice and requested Windows elevation.
+        if not args.dialog:
+            prompt = f"Allow write access to {v['letter']}: {v['name']} ({v['disk']})?"
+            if input(prompt + "\nType WRITE to continue: ") != "WRITE":
                 print("Writing cancelled: confirmation did not match WRITE.", file=sys.stderr)
-            return 1
+                return 1
         result = call("write", key=key)
         if not result.get("ok"):
             raise ValueError(result.get("error", "Cannot enable writing."))

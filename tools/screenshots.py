@@ -2,10 +2,7 @@
 import ctypes
 import os
 import sys
-import threading
-import time
 import tkinter as tk
-import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -14,7 +11,7 @@ import win32gui  # noqa: E402
 import win32ui  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from pomona import cli, gui, ipc  # noqa: E402
+from pomona import gui  # noqa: E402
 
 
 def vol(key, name, fstype, size, state, letter=None, encrypted=False, automount=True):
@@ -73,29 +70,3 @@ win.tree.selection_set("a")
 capture(root, "manager.png")
 ShotDialog(root, next(v for v in VOLS if v["state"] == "locked"))
 root.destroy()
-
-# The real "Allow writing" confirmation. The fake service answers only "status", and the script clicks No.
-KEY = "apfs:00000000-0000-4000-8000-000000000001"
-
-
-def fake_call(cmd, **kw):
-    if cmd != "status":
-        raise RuntimeError("the screenshot script must never enable writing")
-    return {"ok": True, "volumes": [dict(VOLS[0], key=KEY)]}
-
-
-ipc.call = fake_call
-box = threading.Thread(target=cli.cmd_write, args=(types.SimpleNamespace(volume=KEY, dialog=True),), daemon=True)
-box.start()
-for _ in range(50):
-    time.sleep(0.2)
-    found = []
-    win32gui.EnumThreadWindows(box.native_id, lambda h, _: found.append(h) if win32gui.IsWindowVisible(h) else None, None)
-    if found:
-        break
-else:
-    sys.exit("the confirmation did not open")
-time.sleep(0.5)
-capture_hwnd(found[0], "write.png")
-win32gui.PostMessage(found[0], 0x0111, 7, 0)  # WM_COMMAND, IDNO
-box.join(5)

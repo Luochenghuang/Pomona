@@ -82,6 +82,15 @@ class WriteTests(unittest.TestCase):
         self.assertEqual(status["error"], "Snapshots present")
         self.start.assert_called_once()
 
+    def test_gui_write_needs_no_second_confirmation(self):
+        status = {"volumes": [dict(self.manager.status()[0], state="mounted")]}
+        with patch("pomona.ipc.call", side_effect=[status, {"ok": True}]) as call, \
+                patch("ctypes.windll", create=True) as dll, patch("builtins.input") as prompt:
+            self.assertEqual(cli.main(["write", self.key, "--dialog"]), 0)
+            call.assert_called_with("write", key=self.key)
+            dll.user32.MessageBoxW.assert_not_called()
+            prompt.assert_not_called()
+
     def test_piped_confirmation_sends_only_the_selected_key(self):
         status = {"volumes": [dict(self.manager.status()[0], state="mounted")]}
         with patch("pomona.ipc.call", side_effect=[status, {"ok": True}]) as call, \

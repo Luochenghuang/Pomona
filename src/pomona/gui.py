@@ -76,7 +76,7 @@ class AboutDialog(simpledialog.Dialog):
 
 
 def ask_to_write(parent, key: str) -> None:
-    """Open the administrator prompt and then the warning. Nothing is writable until both are accepted."""
+    """Request Windows elevation for this mount only."""
     try:
         volume = uuid.UUID(key.removeprefix("apfs:"))
         exe = os.path.join(os.path.dirname(sys.executable), "pomona.exe")
@@ -115,17 +115,20 @@ class UnlockDialog(simpledialog.Dialog):
         ttk.Label(master, text="Password:").grid(row=2, column=0, sticky="w")
         self.pw = ttk.Entry(master, show="•", width=34)
         self.pw.grid(row=2, column=1, sticky="we", padx=(6, 0))
-        self.remember = tk.BooleanVar(value=False)
-        ttk.Checkbutton(master, text="Save password (mount automatically at startup without asking)",
-                        variable=self.remember).grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         self.write = tk.BooleanVar(value=False)  # for this mount only; never saved
         if self.vol["fstype"] == "apfs":
-            ttk.Checkbutton(master, text="Write (experimental)", variable=self.write).grid(
-                row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
-            ttk.Label(master, text="Asks you to confirm. Back up the drive first.", foreground="#555").grid(
-                row=5, column=0, columnspan=2, sticky="w", padx=(20, 0))
+            row = ttk.Frame(master)
+            row.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+            write = ttk.Checkbutton(row, text="Write access", variable=self.write)
+            write.pack(side="left")
+            badge = ttk.Label(row, text="(experimental)", foreground="#A86100")
+            badge.pack(side="left", padx=(2, 0))
+            badge.bind("<Button-1>", lambda _: write.invoke())
+        self.remember = tk.BooleanVar(value=False)
+        ttk.Checkbutton(master, text="Save password (mount automatically at startup)", variable=self.remember).grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.err = ttk.Label(master, text="", foreground="#c0392b")
-        self.err.grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.err.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
         return self.pw
 
     def validate(self):
