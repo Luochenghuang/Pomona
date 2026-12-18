@@ -89,8 +89,9 @@ Assert (Test-Path "$d\hardlink") "volume came back on $d without asking for the 
 
 # Exercise the packaged writer through the installed service on a disposable image, not a physical disk.
 $sample = "$work\single.dmg"
-Get-Checked "https://raw.githubusercontent.com/log2timeline/dfvfs/4699b0cb7b5804e4176530b88b66af2e12b5f07f/test_data/apfs_encrypted.dmg" $sample "33fe6f183aeb1a95fec68efdab17d59aedbad3d8ef1a117d411117376d9d8485"
-$key = "apfs:b6a7a545-e45a-43cf-95e9-850969086d38"
+Copy-Item build\fixture\original.dmg $sample
+$uuid = [guid]::Parse((Get-Content -Raw build\fixture\volume-uuid.txt).Trim())
+$key = "apfs:$uuid"
 function Wait-Sample($State) {
     foreach ($i in 1..30) {
         $line = & $exe list | Where-Object { $_ -match "^(.{2})\s+$State\s+SingleVolume\s" } | Select-Object -First 1
@@ -133,7 +134,7 @@ Wait-Sample unmounted | Out-Host
 $drive = Wait-Sample mounted
 Assert ([IO.File]::ReadAllText("$drive\PomonaTest\saved.txt") -eq "test data") "encrypted write survived read-only remount"
 Assert (-not (Test-Path "$drive\PomonaTest\delete")) "deletion persisted"
-Assert (Test-Path "$drive\passwords.txt") "original file still present"
+Assert ([IO.File]::ReadAllText("$drive\original.txt") -eq "from macOS") "original file still intact"
 
 Write-Host "== Uninstall"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Pomona Drive\uninstall.ps1" | Out-Host

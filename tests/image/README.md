@@ -18,6 +18,6 @@ dotnet run --project tests/image -c Release -- build/blank.img build/roundtrip.i
 
 The test writes only to a new copy. It checks identity and concurrent writer rejection,
 creates, edits, truncates, renames, deletes, closes, reopens and reruns the structural check.
-For the public dfVFS sample used in `tools/test_install.ps1`, supply the sample password on
-stdin and add `--encrypted` after the output path. The installer test also exercises the real
+For the encrypted fixture created by `tools/create_test_image.sh`, supply the public test password
+`apfs-TEST` on stdin and add `--encrypted` after the output path. The installer test exercises the real
 WinFsp drive letter on a disposable Windows runner. Never use a physical drive as test input.
