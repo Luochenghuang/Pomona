@@ -67,7 +67,7 @@ class CheckboxTests(unittest.TestCase):
         seen = self.unlock(False, [])
         self.assertIs(seen["default"], False)
         self.assertEqual(seen["texts"], ["Write access", "Save password (mount automatically at startup)"])
-        self.assertEqual(seen["badge"], ("(experimental)", "#A86100"))
+        self.assertEqual(seen["badge"], ("(experimental, use with caution!)", "#A86100"))
         self.assertTrue(seen["clicked"])
         self.start.assert_not_called()
 

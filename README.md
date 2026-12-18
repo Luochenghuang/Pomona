@@ -27,7 +27,7 @@ protect your files. The drive should appear in File Explorer within a few second
 
 For an encrypted drive, enter your password. Both options are off by default:
 
-* **Write access (experimental)** lets you edit files for this mount only.
+* **Write access (experimental, use with caution!)** lets you edit files for this mount only.
 * **Save password (mount automatically at startup)** lets Pomona Drive unlock the drive when
   Windows starts or you reconnect it. Saving a password never turns on write access.
 
@@ -38,7 +38,7 @@ settings, forget a password, or unmount a drive.
 
 ## Write to an APFS drive
 
-Back up important files first. Select **Write access (experimental)** when unlocking the drive,
+Back up important files first. Select **Write access (experimental, use with caution!)** when unlocking the drive,
 or close open files, select the drive in Pomona Drive and click **Allow writing…**. Approve the
 Windows administrator prompt if shown. Wait for **Writable** before editing files in Explorer.
 

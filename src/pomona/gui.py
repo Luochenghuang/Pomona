@@ -121,7 +121,7 @@ class UnlockDialog(simpledialog.Dialog):
             row.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
             write = ttk.Checkbutton(row, text="Write access", variable=self.write)
             write.pack(side="left")
-            badge = ttk.Label(row, text="(experimental)", foreground="#A86100")
+            badge = ttk.Label(row, text="(experimental, use with caution!)", foreground="#A86100")
             badge.pack(side="left", padx=(2, 0))
             badge.bind("<Button-1>", lambda _: write.invoke())
         self.remember = tk.BooleanVar(value=False)
