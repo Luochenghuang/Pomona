@@ -62,6 +62,8 @@ approve the administrator prompt and confirm the disk. Wait for **Writable**. Ex
 create folders, copy, edit, rename and delete files directly on the disk. All signed-in users can
 write and deletions can be permanent. Do not run another driver or disk utility on the same disk.
 
+![Confirmation before writing is allowed, shown with sample data](docs/images/write.png)
+
 From an administrator terminal use `pomona write apfs:<full-uuid-from-pomona-list>` and confirm.
 `pomona list` shows `checking`, then `writable` or an error. If validation fails, use **Mount**
 to return to read-only access. Close files, choose **Unmount** and **wait for Not mounted**

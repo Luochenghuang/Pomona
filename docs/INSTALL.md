@@ -41,6 +41,8 @@ approve the administrator prompt and confirm the volume. Wait for **Writable** b
 All interactive users can write. Deleted files may be gone permanently. Do not use another driver or
 partitioning program on the same disk. If the check fails, select **Mount** for read-only access.
 
+![Confirmation before writing is allowed, sample data](images/write.png)
+
 This is for single-volume APFS containers on USB drives with GPT partitions, including supported
 password-encrypted volumes. A saved password never enables writing. HFS+, snapshots, system volumes,
 and drives whose encryption was changed after setup are not supported for writing.
