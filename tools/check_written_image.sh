@@ -40,7 +40,12 @@ mnt=$(diskutil info -plist "$volume" | plutil -extract MountPoint raw -)
 test "$(cat "$mnt/original.txt")" = 'from macOS'
 # -l verifies the mounted filesystem, -n forbids repairs, -F requires
 # decryption, and -W fails on warnings. Check before and after Windows.
-sudo -n /sbin/fsck_apfs -n -l -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log"
+sudo -n /sbin/fsck_apfs -n -l -F -W "/dev/r$volume" 2>&1 | tee "$tmp/fsck.log" || {
+  rc=$?
+  # Preserve the failure; compare Disk Utility's normal verification for diagnosis.
+  diskutil verifyVolume "$volume" || true
+  exit "$rc"
+}
 grep -q 'appears to be OK' "$tmp/fsck.log"
 if grep -iE '^(error|warning):' "$tmp/fsck.log"; then exit 1; fi
 if [[ $mode == --written ]]; then
